@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#F7D9E0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="شيكولانا">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<title>شيكولانا — Prototype</title>
+<meta name="claude:search" content="Clickable mobile app prototype for a chocolate and gifts store that fills the phone screen. Tap through splash, login, home, product, build-your-box, cart, checkout and order tracking screens like a real app. Pink and chocolate Arabic RTL design, similar to a Figma prototype preview.">
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7D9E0,#1E0F12);--ink:light-dark(#3E1F16,#FBE7EC);--mut:light-dark(#7A4A3C,#D9B3BD);--acc:#B8355E}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.55 'IBM Plex Sans Arabic',sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#F7D9E0;overflow:hidden}
+.device{width:390px;height:844px;flex:none;transform-origin:center center}
+.screen{position:relative;width:390px;height:844px;overflow:hidden;background:#FFF6F7}
+.scr{position:absolute!important;inset:0;display:none}
+.scr.on{display:block;animation:in .28s ease}
+@keyframes in{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+.scr a,.scr button,.scr label{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.scr *::-webkit-scrollbar{display:none}
+.scr a{text-decoration:none;color:#B8355E}
+@media(min-width:600px){.screen{border-radius:28px;box-shadow:0 30px 80px rgba(80,20,35,.25)}}
+</style>
+<main class="stage" id="stage">
+    <div class="device" id="device">
+      <div class="screen" id="screen">
+<section class="scr" id="s-splash" aria-label="البداية" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5C3CC; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #FCE3E9 0%, #F5C3CC 70%)"></div>
+  <div style="position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; padding: 0 32px">
+    <img src="img/logo.jpg" alt="شعار شيكولانا قصر السعادة" style="width: 280px; height: 300px; object-fit: contain; background: #F6C6CF; border-radius: 140px 140px 32px 32px; box-shadow: 0 20px 50px rgba(184,53,94,0.25)">
+    <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 22px; color: #8E2447">كل قطعة… حكاية سعادة</h1>
+    <div aria-hidden="true" style="display: flex; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #B8355E"></span><span style="width: 10px; height: 10px; border-radius: 5px; background: #E8829E"></span><span style="width: 10px; height: 10px; border-radius: 5px; background: #FFFFFF"></span></div>
+    <a href="#onboarding" style="font-size: 13px; font-weight: 600; color: #8E2447">ادخل القصر</a>
+  </div>
+</section>
+<section class="scr" id="s-onboarding" aria-label="التعريف" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: 20px 24px 32px; gap: 20px">
+    <div style="display: flex; justify-content: flex-start"><a href="#login" style="height: 44px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: #6B4336">تخطّي</a></div>
+    <img src="img/gift_box.jpg" alt="بوكس هدية وردي بفيونكة" style="width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 32px">
+    <div style="display: flex; flex-direction: column; gap: 10px; text-align: center">
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 28px">هدية تفرّح قلبهم</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.7; color: #6B4336">اختار البوكس، اكتب رسالتك، وإحنا نوصّلها لحد باب اللي بتحبه في ميعادها.</p>
+    </div>
+    <div aria-hidden="true" style="display: flex; gap: 6px; justify-content: center"><span style="width: 8px; height: 8px; border-radius: 4px; background: #F2C9D2"></span><span style="width: 24px; height: 8px; border-radius: 4px; background: #B8355E"></span><span style="width: 8px; height: 8px; border-radius: 4px; background: #F2C9D2"></span></div>
+    <a href="#login" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-top: auto">التالي</a>
+  </div>
+</section>
+<section class="scr" id="s-login" aria-label="تسجيل الدخول" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 18px; padding: 28px 24px">
+    <img src="img/logo.jpg" alt="شعار شيكولانا" style="width: 120px; height: 120px; object-fit: contain; background: #F6C6CF; border-radius: 60px; align-self: center; box-shadow: 0 10px 30px rgba(184,53,94,0.2)">
+    <div style="display: flex; flex-direction: column; gap: 6px; text-align: center">
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 28px">أهلاً بيك في القصر</h1>
+      <p style="margin: 0; font-size: 14px; color: #6B4336">سجّل برقم موبايلك عشان تتابع طلباتك</p>
+    </div>
+    <label style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 14px; font-weight: 600">رقم الموبايل</span>
+      <span style="display: flex; align-items: center; height: 54px; border-radius: 16px; background: #FFFFFF; border: 1.5px solid #E8829E; overflow: hidden">
+        <input inputmode="tel" placeholder="01X XXXX XXXX" style="flex: 1; border: 0; outline: 0; padding: 0 16px; font: 16px 'IBM Plex Sans Arabic'; color: #3E1F16; direction: ltr; text-align: right; background: transparent">
+        <span style="height: 100%; padding: 0 14px; display: flex; align-items: center; border-right: 1px solid #F2D6DC; font-size: 15px; direction: ltr; background: #FFF6F7">+20</span>
+      </span>
+    </label>
+    <a href="#otp" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">ابعت كود التأكيد</a>
+    <div style="display: flex; align-items: center; gap: 12px; color: #6B4336; font-size: 13px"><span style="flex: 1; height: 1px; background: #F2D6DC"></span>أو<span style="flex: 1; height: 1px; background: #F2D6DC"></span></div>
+    <button style="height: 52px; border-radius: 26px; border: 1px solid #F2D6DC; background: #FFFFFF; font: 600 14px 'IBM Plex Sans Arabic'; color: #3E1F16; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.6a4.8 4.8 0 0 1-2.1 3.1v2.6h3.4c2-1.8 3.1-4.5 3.1-7.5z"/><path fill="#34A853" d="M12 22c2.8 0 5.2-.9 6.9-2.5l-3.4-2.6c-.9.6-2.1 1-3.5 1-2.7 0-5-1.8-5.8-4.3H2.7v2.7A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.2 13.6a6 6 0 0 1 0-3.2V7.7H2.7a10 10 0 0 0 0 8.6z"/><path fill="#EA4335" d="M12 6c1.5 0 2.9.5 4 1.5l3-3A10 10 0 0 0 2.7 7.7l3.5 2.7C7 7.8 9.3 6 12 6z"/></svg>المتابعة بـ Google</button>
+    <button style="height: 52px; border-radius: 26px; border: 0; background: #3E1F16; font: 600 14px 'IBM Plex Sans Arabic'; color: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="18" height="20" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.6zM14.1 5.6c.6-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>المتابعة بـ Apple</button>
+    <a href="#home" style="align-self: center; height: 44px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600">كمّل كزائر</a>
+    <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #6B4336; text-align: center">بالمتابعة إنت موافق على <a href="#" data-noop>الشروط</a> و<a href="#" data-noop>سياسة الخصوصية</a></p>
+  </div>
+</section>
+<section class="scr" id="s-otp" aria-label="كود التأكيد" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 22px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#login" aria-label="رجوع" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px; flex: 1">كود التأكيد</h1>
+    </header>
+    <p style="margin: 0; font-size: 15px; line-height: 1.7; color: #6B4336">بعتنالك كود من ٦ أرقام على <strong style="color: #3E1F16; direction: ltr; display: inline-block">[رقم الموبايل]</strong> — <a href="#login">تغيير الرقم</a></p>
+    <div style="display: flex; gap: 8px; justify-content: center; direction: ltr"><input aria-label="رقم 1" maxlength="1" inputmode="numeric" value="4" style="width: 48px; height: 58px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; text-align: center; font: 600 22px 'IBM Plex Sans Arabic'; color: #3E1F16"><input aria-label="رقم 2" maxlength="1" inputmode="numeric" value="8" style="width: 48px; height: 58px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; text-align: center; font: 600 22px 'IBM Plex Sans Arabic'; color: #3E1F16"><input aria-label="رقم 3" maxlength="1" inputmode="numeric" value="2" style="width: 48px; height: 58px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; text-align: center; font: 600 22px 'IBM Plex Sans Arabic'; color: #3E1F16"><input aria-label="رقم 4" maxlength="1" inputmode="numeric" value="7" style="width: 48px; height: 58px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; text-align: center; font: 600 22px 'IBM Plex Sans Arabic'; color: #3E1F16"><input aria-label="رقم 5" maxlength="1" inputmode="numeric" value="" style="width: 48px; height: 58px; border-radius: 14px; border: 2px solid #B8355E; background: #FFFFFF; text-align: center; font: 600 22px 'IBM Plex Sans Arabic'; color: #3E1F16"><input aria-label="رقم 6" maxlength="1" inputmode="numeric" value="" style="width: 48px; height: 58px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; text-align: center; font: 600 22px 'IBM Plex Sans Arabic'; color: #3E1F16"></div>
+    <p style="margin: 0; text-align: center; font-size: 14px; color: #6B4336">إعادة الإرسال بعد <strong style="color: #B8355E">00:42</strong></p>
+    <a href="#home" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">تأكيد</a>
+    <div style="display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: #FCE8ED; font-size: 13px; line-height: 1.6; color: #6B4336"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>ما تشاركش الكود ده مع أي حد، حتى لو قال إنه من شيكولانا.</div>
+  </div>
+</section>
+<section class="scr" id="s-home" aria-label="الرئيسية" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 18px; padding: 20px 20px 100px">
+    <header style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; color: #6B4336">أهلاً بيك في</span>
+        <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 26px; color: #B8355E">شيكولانا</h1>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button aria-label="الإشعارات" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #FFFFFF; box-shadow: 0 4px 12px rgba(184,53,94,0.12); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg></button>
+        <a href="#cart" aria-label="السلة" style="width: 44px; height: 44px; border-radius: 22px; background: #B8355E; display: flex; align-items: center; justify-content: center; position: relative"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span style="position: absolute; top: -2px; left: -2px; min-width: 18px; height: 18px; border-radius: 9px; background: #3E1F16; color: #FFFFFF; font-size: 11px; display: flex; align-items: center; justify-content: center">2</span></a>
+      </div>
+    </header>
+
+    <a href="#search" aria-label="ابحث" style="display: flex; align-items: center; gap: 10px; height: 48px; color: #6B4336; font-size: 14px; padding: 0 16px; border-radius: 24px; background: #FFFFFF; border: 1px solid #F2D6DC">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8E5A4A" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      ابحث عن شيكولاتة، بوكس، مناسبة…
+    </a>
+
+    <div style="position: relative; border-radius: 22px; overflow: hidden; height: 150px; background: linear-gradient(120deg, #B8355E 0%, #D9577F 100%); display: flex; align-items: center">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 0 18px">
+        <span style="font-size: 12px; color: #FCE8ED">موسم الهدايا</span>
+        <strong style="font-family: 'El Messiri', serif; font-size: 20px; line-height: 1.3; color: #FFFFFF">بوكسات المناسبات وصلت</strong>
+        <a href="#build-box" style="height: 34px; padding: 0 16px; border-radius: 17px; background: #FFFFFF; color: #B8355E; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">صمّم البوكس</a>
+      </div>
+      <img src="img/gift_box.jpg" alt="" style="width: 150px; height: 150px; object-fit: cover; border-radius: 22px 0 0 22px">
+    </div>
+
+    <nav aria-label="الأقسام" style="display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none">
+      <span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #3E1F16; color: #FFFFFF; font-size: 13px; display: inline-flex; align-items: center">الكل</span>
+      <span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">ترافل</span>
+      <span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">بوكسات هدايا</span>
+      <span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">تورت</span>
+      <span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">مناسبات</span>
+    </nav>
+
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <h2 style="margin: 0; font-family: 'El Messiri', serif; font-size: 20px">الأكثر طلباً</h2>
+      <a href="#product-list" style="font-size: 13px; font-weight: 600">عرض الكل</a>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <a href="#product" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/travel_box.jpg" alt="بوكس ترافل مشكّل" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+        <strong style="font-size: 14px">بوكس ترافل مشكّل</strong>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 15px; background: #B8355E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 18px">+</span></div>
+      </a>
+      <a href="#product" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/rose_box.jpg" alt="بوكس هدية بالورد" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+        <strong style="font-size: 14px">بوكس هدية بالورد</strong>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 15px; background: #B8355E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 18px">+</span></div>
+      </a>
+    </div>
+  </div>
+
+  <nav aria-label="التنقل الرئيسي" style="position: absolute; left: 12px; right: 12px; bottom: 14px; height: 68px; border-radius: 34px; background: #3E1F16; display: flex; justify-content: space-around; align-items: center">
+    <a href="#home" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #F9D3DB; font-size: 11px; min-width: 56px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8829E" stroke-width="1.8"><path d="M4 21V10l8-6 8 6v11h-5v-6H9v6z"/></svg>الرئيسية</a>
+    <a href="#categories" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>الأقسام</a>
+    <a href="#favorites" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>المفضلة</a>
+    <a href="#orders" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg>طلباتي</a>
+    <a href="#account" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</a>
+  </nav>
+</section>
+<section class="scr" id="s-categories" aria-label="الأقسام" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px">
+    <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 26px; height: 44px; display: flex; align-items: center">الأقسام</h1>
+    <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 24px; background: #FFFFFF; border: 1px solid #F2D6DC">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8E5A4A" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input placeholder="دوّر في الأقسام…" aria-label="بحث" style="border: 0; outline: 0; flex: 1; background: transparent; font: 14px 'IBM Plex Sans Arabic'; color: #3E1F16">
+    </label>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <a href="#product-list" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/truffle_box.jpg" alt="" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block">
+        <strong style="font-size: 14px; padding: 0 4px">بوكسات شيكولاتة</strong>
+      </a>
+      <a href="#product-list" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/rose_box.jpg" alt="" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block">
+        <strong style="font-size: 14px; padding: 0 4px">هدايا بالورد</strong>
+      </a>
+      <a href="#product-list" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/travel_box.jpg" alt="" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block">
+        <strong style="font-size: 14px; padding: 0 4px">ترافل</strong>
+      </a>
+      <a href="#product-list" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/cake.jpg" alt="" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block">
+        <strong style="font-size: 14px; padding: 0 4px">تورت</strong>
+      </a>
+      <a href="#product-list" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/strawberries.jpg" alt="" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block">
+        <strong style="font-size: 14px; padding: 0 4px">فراولة بالشيكولاتة</strong>
+      </a>
+      <a href="#product-list" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border-radius: 20px; background: #FFFFFF; color: #3E1F16; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <img src="img/gift_box.jpg" alt="" style="width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; display: block">
+        <strong style="font-size: 14px; padding: 0 4px">بوكسات مناسبات</strong>
+      </a>
+    </div>
+  </div>
+  <nav aria-label="التنقل الرئيسي" style="position: absolute; left: 12px; right: 12px; bottom: 14px; height: 68px; border-radius: 34px; background: #3E1F16; display: flex; justify-content: space-around; align-items: center">
+    <a href="#home" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 21V10l8-6 8 6v11h-5v-6H9v6z"/></svg>الرئيسية</a>
+    <a href="#categories" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #F9D3DB; font-size: 11px; min-width: 56px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8829E" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>الأقسام</a>
+    <a href="#favorites" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>المفضلة</a>
+    <a href="#orders" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg>طلباتي</a>
+    <a href="#account" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</a>
+  </nav>
+</section>
+<section class="scr" id="s-product-list" aria-label="قائمة المنتجات" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 14px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#categories" aria-label="رجوع" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px; flex: 1">هدايا بالورد</h1>
+      <button aria-label="فلترة" style="width: 44px; height: 44px; flex: none; border-radius: 22px; border: 0; background: #3E1F16; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+    </header>
+    <div style="display: flex; gap: 8px; overflow: hidden"><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #3E1F16; color: #FFFFFF; font-size: 13px; display: inline-flex; align-items: center">الأكثر طلباً</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">الأقل سعراً</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">الجديد</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">عيد الأم</span></div>
+    <p style="margin: 0; font-size: 13px; color: #6B4336">[عدد] منتج</p>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/rose_box.jpg" alt="بوكس القلب بالورد" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">بوكس القلب بالورد</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف بوكس القلب بالورد للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#E8829E" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/gift_box.jpg" alt="بوكس هدية وردي" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">بوكس هدية وردي</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف بوكس هدية وردي للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/truffle_box.jpg" alt="بوكس ٩ ترافل" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">بوكس ٩ ترافل</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف بوكس ٩ ترافل للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/strawberries.jpg" alt="فراولة بالشيكولاتة" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">فراولة بالشيكولاتة</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف فراولة بالشيكولاتة للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <nav aria-label="التنقل الرئيسي" style="position: absolute; left: 12px; right: 12px; bottom: 14px; height: 68px; border-radius: 34px; background: #3E1F16; display: flex; justify-content: space-around; align-items: center">
+    <a href="#home" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 21V10l8-6 8 6v11h-5v-6H9v6z"/></svg>الرئيسية</a>
+    <a href="#categories" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #F9D3DB; font-size: 11px; min-width: 56px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8829E" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>الأقسام</a>
+    <a href="#favorites" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>المفضلة</a>
+    <a href="#orders" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg>طلباتي</a>
+    <a href="#account" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</a>
+  </nav>
+</section>
+<section class="scr" id="s-search" aria-label="البحث" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 18px; padding: 20px">
+    <div style="display: flex; gap: 10px; align-items: center">
+      <label style="flex: 1; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px; border-radius: 25px; background: #FFFFFF; border: 1.5px solid #B8355E">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input value="ترافل" aria-label="بحث" style="border: 0; outline: 0; flex: 1; background: transparent; font: 15px 'IBM Plex Sans Arabic'; color: #3E1F16">
+      </label>
+      <a href="#home" style="height: 44px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600">إلغاء</a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between"><strong style="font-size: 15px">عمليات بحث سابقة</strong><button style="border: 0; background: none; font: 600 13px 'IBM Plex Sans Arabic'; color: #B8355E; height: 32px">مسح</button></div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">بوكس عيد ميلاد</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">لوتس</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">ورد أحمر</span></div>
+    </div>
+    <strong style="font-size: 15px">نتائج «ترافل»</strong>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <a href="#product" style="display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 16px; background: #FFFFFF; color: #3E1F16">
+        <img src="img/truffle_box.jpg" alt="" style="width: 56px; height: 56px; border-radius: 12px; object-fit: cover">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">بوكس ٩ ترافل</strong><span style="font-size: 12px; color: #6B4336">بوكسات شيكولاتة</span></span>
+        <span style="font-size: 13px; font-weight: 600; color: #B8355E">[السعر]</span>
+      </a>
+      <a href="#product" style="display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 16px; background: #FFFFFF; color: #3E1F16">
+        <img src="img/travel_box.jpg" alt="" style="width: 56px; height: 56px; border-radius: 12px; object-fit: cover">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">بوكس ترافل مشكّل</strong><span style="font-size: 12px; color: #6B4336">ترافل</span></span>
+        <span style="font-size: 13px; font-weight: 600; color: #B8355E">[السعر]</span>
+      </a>
+      <a href="#product" style="display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 16px; background: #FFFFFF; color: #3E1F16">
+        <img src="img/cake.jpg" alt="" style="width: 56px; height: 56px; border-radius: 12px; object-fit: cover">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">تورتة شيكولاتة بالورد</strong><span style="font-size: 12px; color: #6B4336">تورت</span></span>
+        <span style="font-size: 13px; font-weight: 600; color: #B8355E">[السعر]</span>
+      </a>
+    </div>
+    <strong style="font-size: 15px">تسوّق حسب المناسبة</strong>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap"><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">عيد ميلاد</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">خطوبة</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">نجاح</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">مولود جديد</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">عيد الأم</span></div>
+  </div>
+</section>
+<section class="scr" id="s-product" aria-label="تفاصيل المنتج" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="position: relative"><img src="img/rose_box.jpg" alt="بوكس هدية على شكل قلب بالورد والترافل" style="width: 390px; height: 340px; object-fit: cover; display: block"><div aria-hidden="true" style="position: absolute; bottom: 46px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px"><span style="width: 20px; height: 6px; border-radius: 3px; background: #B8355E"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: #FFFFFF"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: #FFFFFF"></span></div></div>
+  <div style="position: absolute; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between">
+    <a href="#home" aria-label="رجوع" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+    <button aria-label="إضافة للمفضلة" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#E8829E" stroke="#B8355E" stroke-width="1.6"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+  </div>
+
+  <div style="position: absolute; top: 310px; left: 0; right: 0; bottom: 0; background: #FFF6F7; border-radius: 28px 28px 0 0; padding: 22px 20px 110px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 12px; font-weight: 600; color: #8E2447">بوكسات هدايا</span>
+        <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px">بوكس هدية بالورد</h1>
+      </div>
+      <strong style="font-size: 20px; color: #B8355E; white-space: nowrap">[السعر] ج.م</strong>
+    </div>
+    <p style="margin: 0; font-size: 14px; line-height: 1.7; color: #6B4336">[وصف المنتج: نوع الشيكولاتة، الحشوات، المكونات، مدة الصلاحية وطريقة الحفظ].</p>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <strong style="font-size: 14px">الحجم</strong>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 44px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; font: 500 13px 'IBM Plex Sans Arabic'; color: #3E1F16">٦ قطع</button>
+        <button style="flex: 1; height: 44px; border-radius: 14px; border: 2px solid #B8355E; background: #FCE8ED; font: 600 13px 'IBM Plex Sans Arabic'; color: #8E2447">١٢ قطعة</button>
+        <button style="flex: 1; height: 44px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; font: 500 13px 'IBM Plex Sans Arabic'; color: #3E1F16">٢٤ قطعة</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <strong style="font-size: 14px">الحشوة</strong>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #3E1F16; color: #FFFFFF; font-size: 13px; display: inline-flex; align-items: center">مشكّل</span>
+        <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">بندق</span>
+        <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">لوتس</span>
+        <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">بستاشيو</span>
+      </div>
+    </div>
+
+    <label style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #FFFFFF; border: 1px dashed #E8829E">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/></svg>
+      <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 14px">أضف كارت إهداء</strong><span style="font-size: 12px; color: #6B4336">رسالة بخط جميل جوّه البوكس</span></span>
+      <input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #B8355E">
+    </label>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 24px; background: #FFFFFF; box-shadow: 0 -8px 24px rgba(62,31,22,0.08); display: flex; gap: 12px; align-items: center">
+    <div style="display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 6px; border-radius: 26px; background: #FFF6F7; border: 1px solid #F2D6DC">
+      <button aria-label="زيادة" style="width: 40px; height: 40px; border-radius: 20px; border: 0; background: #FFFFFF; font-size: 20px; color: #3E1F16">+</button>
+      <span style="width: 24px; text-align: center; font-weight: 600">1</span>
+      <button aria-label="تقليل" style="width: 40px; height: 40px; border-radius: 20px; border: 0; background: #FFFFFF; font-size: 20px; color: #3E1F16">−</button>
+    </div>
+    <a href="#cart" style="flex: 1; height: 52px; border-radius: 26px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">أضف للسلة</a>
+  </div>
+</section>
+<section class="scr" id="s-build-box" aria-label="صمّم البوكس" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 14px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#home" aria-label="رجوع" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px; flex: 1">صمّم البوكس بتاعك</h1>
+    </header>
+    <div style="display: flex; gap: 8px"><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">٦ قطع</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #3E1F16; color: #FFFFFF; font-size: 13px; display: inline-flex; align-items: center">٩ قطع</span><span style="flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: #FFFFFF; border: 1px solid #F2D6DC; font-size: 13px; display: inline-flex; align-items: center">١٦ قطعة</span></div>
+    <div style="padding: 14px; border-radius: 24px; background: linear-gradient(135deg, #D9577F, #B8355E)">
+      <div style="padding: 16px; border-radius: 16px; background: #4A2318; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; justify-items: center">
+        <span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; background: radial-gradient(circle at 35% 30%, #6A3424, #2A120B 75%); box-shadow: inset -4px -6px 10px rgba(0,0,0,0.25), 0 4px 8px rgba(0,0,0,0.3)"></span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; background: radial-gradient(circle at 35% 30%, #F7B5C6, #C9617F 75%); box-shadow: inset -4px -6px 10px rgba(0,0,0,0.25), 0 4px 8px rgba(0,0,0,0.3)"></span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; background: radial-gradient(circle at 35% 30%, #B0704C, #5A2E1C 75%); box-shadow: inset -4px -6px 10px rgba(0,0,0,0.25), 0 4px 8px rgba(0,0,0,0.3)"></span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; background: radial-gradient(circle at 35% 30%, #FFF8F0, #E0C8B5 75%); box-shadow: inset -4px -6px 10px rgba(0,0,0,0.25), 0 4px 8px rgba(0,0,0,0.3)"></span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; background: radial-gradient(circle at 35% 30%, #E3B27A, #9C6533 75%); box-shadow: inset -4px -6px 10px rgba(0,0,0,0.25), 0 4px 8px rgba(0,0,0,0.3)"></span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; background: radial-gradient(circle at 35% 30%, #F7B5C6, #C9617F 75%); box-shadow: inset -4px -6px 10px rgba(0,0,0,0.25), 0 4px 8px rgba(0,0,0,0.3)"></span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; border: 2px dashed #C98B7A; display: flex; align-items: center; justify-content: center; color: #E9B4A4; font-size: 22px">+</span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; border: 2px dashed #C98B7A; display: flex; align-items: center; justify-content: center; color: #E9B4A4; font-size: 22px">+</span><span style="width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; border: 2px dashed #C98B7A; display: flex; align-items: center; justify-content: center; color: #E9B4A4; font-size: 22px">+</span>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center"><strong style="font-size: 15px">اختار الطعم</strong><span style="font-size: 13px; font-weight: 600; color: #8E2447">٦ من ٩ قطع</span></div>
+    <div style="height: 6px; border-radius: 3px; background: #F2D6DC"><div style="width: 66%; height: 6px; border-radius: 3px; background: #B8355E"></div></div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 16px; background: #FFFFFF">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: radial-gradient(circle at 35% 30%, #6A3424, #2A120B 75%); box-shadow: inset -3px -4px 8px rgba(0,0,0,0.25)"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 14px">دارك ٧٠٪</strong><span style="font-size: 12px; color: #6B4336">[سعر القطعة]</span></span>
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600"><button aria-label="زيادة دارك ٧٠٪" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 17px">+</button>2<button aria-label="تقليل دارك ٧٠٪" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7; font-size: 17px; color: #3E1F16">−</button></span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 16px; background: #FFFFFF">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: radial-gradient(circle at 35% 30%, #F7B5C6, #C9617F 75%); box-shadow: inset -3px -4px 8px rgba(0,0,0,0.25)"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 14px">فراولة</strong><span style="font-size: 12px; color: #6B4336">[سعر القطعة]</span></span>
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600"><button aria-label="زيادة فراولة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 17px">+</button>2<button aria-label="تقليل فراولة" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7; font-size: 17px; color: #3E1F16">−</button></span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 16px; background: #FFFFFF">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: radial-gradient(circle at 35% 30%, #B0704C, #5A2E1C 75%); box-shadow: inset -3px -4px 8px rgba(0,0,0,0.25)"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 14px">ميلك بالبندق</strong><span style="font-size: 12px; color: #6B4336">[سعر القطعة]</span></span>
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600"><button aria-label="زيادة ميلك بالبندق" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 17px">+</button>1<button aria-label="تقليل ميلك بالبندق" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7; font-size: 17px; color: #3E1F16">−</button></span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 16px; background: #FFFFFF">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: radial-gradient(circle at 35% 30%, #E3B27A, #9C6533 75%); box-shadow: inset -3px -4px 8px rgba(0,0,0,0.25)"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 14px">لوتس</strong><span style="font-size: 12px; color: #6B4336">[سعر القطعة]</span></span>
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600"><button aria-label="زيادة لوتس" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 17px">+</button>1<button aria-label="تقليل لوتس" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7; font-size: 17px; color: #3E1F16">−</button></span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 16px; background: #FFFFFF">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: radial-gradient(circle at 35% 30%, #B9CF8A, #6E8A45 75%); box-shadow: inset -3px -4px 8px rgba(0,0,0,0.25)"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 14px">بستاشيو</strong><span style="font-size: 12px; color: #6B4336">[سعر القطعة]</span></span>
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600"><button aria-label="زيادة بستاشيو" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 17px">+</button>0<button aria-label="تقليل بستاشيو" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7; font-size: 17px; color: #3E1F16">−</button></span>
+      </div>
+    </div>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 22px; background: #FFFFFF; box-shadow: 0 -8px 24px rgba(62,31,22,0.08); display: flex; gap: 12px; align-items: center">
+    <span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #6B4336">الإجمالي</span><strong style="font-size: 17px; color: #B8355E">[—] ج.م</strong></span>
+    <a href="#cart" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: 1">كمّل ٣ قطع وأضف</a>
+  </div>
+</section>
+<section class="scr" id="s-cart" aria-label="السلة" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#product" aria-label="رجوع" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px">السلة</h1>
+      <span style="margin-right: auto; font-size: 13px; color: #6B4336">٢ منتج</span>
+    </header>
+
+    <div style="display: flex; gap: 12px; padding: 12px; border-radius: 20px; background: #FFFFFF">
+      <img src="img/rose_box.jpg" alt="" style="width: 84px; height: 84px; flex: none; border-radius: 14px; object-fit: cover">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <strong style="font-size: 14px">بوكس هدية بالورد</strong>
+        <span style="font-size: 12px; color: #6B4336">١٢ قطعة · مشكّل · كارت إهداء</span>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto">
+          <span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span>
+          <span style="display: flex; align-items: center; gap: 10px; font-size: 14px"><button aria-label="زيادة" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7">+</button>1<button aria-label="تقليل" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7">−</button></span>
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 12px; padding: 12px; border-radius: 20px; background: #FFFFFF">
+      <img src="img/travel_box.jpg" alt="" style="width: 84px; height: 84px; flex: none; border-radius: 14px; object-fit: cover">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <strong style="font-size: 14px">بوكس ترافل مشكّل</strong>
+        <span style="font-size: 12px; color: #6B4336">٦ قطع · بندق</span>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto">
+          <span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span>
+          <span style="display: flex; align-items: center; gap: 10px; font-size: 14px"><button aria-label="زيادة" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7">+</button>1<button aria-label="تقليل" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #F2C9D2; background: #FFF6F7">−</button></span>
+        </div>
+      </div>
+    </div>
+
+    <label style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 20px; background: #FFFFFF">
+      <strong style="font-size: 14px">رسالة كارت الإهداء</strong>
+      <textarea rows="2" placeholder="اكتب رسالتك هنا…" style="resize: none; border: 1px solid #F2D6DC; border-radius: 12px; padding: 10px; font: 14px 'IBM Plex Sans Arabic'; color: #3E1F16; background: #FFF6F7"></textarea>
+    </label>
+
+    <label style="display: flex; gap: 8px; align-items: center; height: 52px; padding: 0 6px 0 14px; border-radius: 26px; background: #FFFFFF; border: 1px solid #F2D6DC">
+      <input placeholder="كود خصم" aria-label="كود خصم" style="flex: 1; border: 0; outline: 0; background: transparent; font: 14px 'IBM Plex Sans Arabic'; color: #3E1F16; padding-right: 8px">
+      <button style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #3E1F16; color: #FFFFFF; font: 600 13px 'IBM Plex Sans Arabic'">تطبيق</button>
+    </label>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 20px 24px; background: #FFFFFF; border-radius: 28px 28px 0 0; box-shadow: 0 -8px 24px rgba(62,31,22,0.08); display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; font-size: 14px; color: #6B4336"><span>المجموع الفرعي</span><span>[—] ج.م</span></div>
+    <div style="display: flex; justify-content: space-between; font-size: 14px; color: #6B4336"><span>التوصيل</span><span>يتحسب حسب المنطقة</span></div>
+    <div style="display: flex; justify-content: space-between; font-size: 17px; font-weight: 600"><span>الإجمالي</span><span style="color: #B8355E">[—] ج.م</span></div>
+    <a href="#checkout" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">إتمام الطلب</a>
+  </div>
+</section>
+<section class="scr" id="s-checkout" aria-label="الدفع" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 14px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#cart" aria-label="رجوع" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px">إتمام الطلب</h1>
+    </header>
+
+    <section style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: #FFFFFF">
+      <div style="display: flex; justify-content: space-between"><strong style="font-size: 14px">عنوان التوصيل</strong><a href="#addresses" style="font-size: 13px; font-weight: 600">تغيير</a></div>
+      <div style="display: flex; gap: 10px; align-items: flex-start">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span style="font-size: 13px; line-height: 1.6; color: #6B4336">[المنطقة] — [الشارع، العمارة، الدور]<br>[رقم الموبايل]</span>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: #FFFFFF">
+      <strong style="font-size: 14px">ميعاد التوصيل</strong>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 44px; border-radius: 14px; border: 2px solid #B8355E; background: #FCE8ED; color: #8E2447; font: 600 13px 'IBM Plex Sans Arabic'">أسرع وقت</button>
+        <button style="flex: 1; height: 44px; border-radius: 14px; border: 1px solid #F2C9D2; background: #FFFFFF; color: #3E1F16; font: 500 13px 'IBM Plex Sans Arabic'">حدد يوم وساعة</button>
+      </div>
+      <label style="display: flex; align-items: center; gap: 10px; font-size: 13px"><input type="checkbox" style="width: 20px; height: 20px; accent-color: #B8355E">الطلب هدية — ابعتها لشخص تاني</label>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 20px; background: #FFFFFF">
+      <strong style="font-size: 14px">طريقة الدفع</strong>
+      <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 14px; border: 2px solid #B8355E; background: #FCE8ED; font-size: 14px"><input type="radio" name="pay" checked style="width: 20px; height: 20px; accent-color: #B8355E">كاش عند الاستلام</label>
+      <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 14px; border: 1px solid #F2C9D2; font-size: 14px"><input type="radio" name="pay" style="width: 20px; height: 20px; accent-color: #B8355E">فيزا / ميزة (Paymob)</label>
+      <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 14px; border: 1px solid #F2C9D2; font-size: 14px"><input type="radio" name="pay" style="width: 20px; height: 20px; accent-color: #B8355E">محفظة إلكترونية / InstaPay</label>
+    </section>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 20px 24px; background: #FFFFFF; border-radius: 28px 28px 0 0; box-shadow: 0 -8px 24px rgba(62,31,22,0.08); display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; font-size: 17px; font-weight: 600"><span>الإجمالي</span><span style="color: #B8355E">[—] ج.م</span></div>
+    <a href="#success" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">تأكيد الطلب</a>
+  </div>
+</section>
+<section class="scr" id="s-success" aria-label="تم الطلب" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 60px 24px 32px; height: 100%; box-sizing: border-box; text-align: center">
+    <div style="width: 150px; height: 150px; border-radius: 75px; background: radial-gradient(circle, #FCE8ED 0%, #F9D3DB 100%); display: flex; align-items: center; justify-content: center">
+      <span style="width: 96px; height: 96px; border-radius: 48px; background: #B8355E; display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 30px rgba(184,53,94,0.35)"><svg role="img" aria-label="تم" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+    </div>
+    <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 28px">طلبك وصل القصر!</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 1.7; color: #6B4336">هنبدأ نجهّزه طازة دلوقتي، وهيوصلك إشعار مع كل خطوة.</p>
+    <div style="width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: #FFFFFF; text-align: right">
+      <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #6B4336">رقم الطلب</span><strong>[#0000]</strong></div>
+      <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #6B4336">ميعاد التوصيل</span><strong>[اليوم · الساعة]</strong></div>
+      <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #6B4336">طريقة الدفع</span><strong>كاش عند الاستلام</strong></div>
+      <div style="display: flex; justify-content: space-between; font-size: 16px; border-top: 1px dashed #F2C9D2; padding-top: 10px"><span>الإجمالي</span><strong style="color: #B8355E">[—] ج.م</strong></div>
+    </div>
+    <div style="width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: auto">
+      <a href="#tracking" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">تتبع الطلب</a>
+      <a href="#home" style="height: 54px; border-radius: 27px; border: 1.5px solid #B8355E; box-sizing: border-box; background: #FFFFFF; color: #B8355E; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">كمّل تسوّق</a>
+    </div>
+  </div>
+</section>
+<section class="scr" id="s-tracking" aria-label="تتبع الطلب" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 18px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#orders" aria-label="رجوع" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px">تتبع الطلب</h1>
+    </header>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 16px; border-radius: 24px; background: #3E1F16; color: #FFF6F7; text-align: center">
+      <svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#E8829E" stroke-width="2.2" stroke-linejoin="round"><path d="M14 52V28l6-6 6 6v24M38 52V28l6-6 6 6v24M26 52V20l6-8 6 8v32M10 52h44"/><rect x="29" y="40" width="6" height="12"/></svg>
+      <strong style="font-family: 'El Messiri', serif; font-size: 22px">طلبك بيتجهّز في القصر</strong>
+      <span style="font-size: 13px; color: #F9D3DB">طلب رقم [#0000] · الوصول المتوقع [الوقت]</span>
+    </div>
+
+    <ol style="list-style: none; margin: 0; padding: 16px; border-radius: 20px; background: #FFFFFF; display: flex; flex-direction: column; gap: 0">
+      <li style="display: flex; gap: 12px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #B8355E; color: #FFFFFF; font-size: 14px; display: flex; align-items: center; justify-content: center">✓</span><span style="width: 2px; height: 30px; background: #B8355E"></span></div><div style="display: flex; flex-direction: column; padding-top: 2px"><strong style="font-size: 14px">تم استلام الطلب</strong><span style="font-size: 12px; color: #6B4336">[الوقت]</span></div></li>
+      <li style="display: flex; gap: 12px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #B8355E; color: #FFFFFF; font-size: 14px; display: flex; align-items: center; justify-content: center">✓</span><span style="width: 2px; height: 30px; background: #F2C9D2"></span></div><div style="display: flex; flex-direction: column; padding-top: 2px"><strong style="font-size: 14px">جاري التحضير والتغليف</strong><span style="font-size: 12px; color: #6B4336">الشيكولاتة بتتعمل طازة</span></div></li>
+      <li style="display: flex; gap: 12px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; border: 2px solid #F2C9D2; box-sizing: border-box; background: #FFFFFF"></span><span style="width: 2px; height: 30px; background: #F2C9D2"></span></div><div style="display: flex; flex-direction: column; padding-top: 2px"><strong style="font-size: 14px; color: #6B4336">مع المندوب</strong></div></li>
+      <li style="display: flex; gap: 12px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; border: 2px solid #F2C9D2; box-sizing: border-box; background: #FFFFFF"></span></div><div style="display: flex; flex-direction: column; padding-top: 2px"><strong style="font-size: 14px; color: #6B4336">تم التوصيل</strong></div></li>
+    </ol>
+
+    <div style="display: flex; gap: 10px">
+      <a href="#" data-noop style="flex: 1; height: 52px; border-radius: 26px; background: #B8355E; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/></svg>كلّمنا واتساب</a>
+      <a href="#home" style="flex: 1; height: 52px; border-radius: 26px; border: 1.5px solid #B8355E; box-sizing: border-box; color: #B8355E; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center">كمّل تسوّق</a>
+    </div>
+  </div>
+</section>
+<section class="scr" id="s-orders" aria-label="طلباتي" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px">
+    <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 26px; height: 44px; display: flex; align-items: center">طلباتي</h1>
+    <div role="tablist" style="display: flex; padding: 4px; border-radius: 24px; background: #FFFFFF; border: 1px solid #F2D6DC">
+      <button role="tab" aria-selected="true" style="flex: 1; height: 40px; border-radius: 20px; border: 0; background: #3E1F16; color: #FFFFFF; font: 600 14px 'IBM Plex Sans Arabic'">الحالية</button>
+      <button role="tab" aria-selected="false" style="flex: 1; height: 40px; border-radius: 20px; border: 0; background: transparent; color: #6B4336; font: 500 14px 'IBM Plex Sans Arabic'">السابقة</button>
+    </div>
+      <div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 20px; background: #FFFFFF">
+        <div style="display: flex; gap: 12px; align-items: center">
+          <img src="img/rose_box.jpg" alt="" style="width: 64px; height: 64px; border-radius: 14px; object-fit: cover">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 14px">طلب [#0000]</strong><span style="font-size: 12px; color: #6B4336">[التاريخ] · [عدد] منتجات</span></span>
+          <span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #FCE8ED; color: #8E2447; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center">بيتجهّز</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #F7E3E8; padding-top: 12px"><strong style="font-size: 15px; color: #B8355E">[—] ج.م</strong><a href="#tracking" style="height: 40px; padding: 0 18px; border-radius: 20px; background: #B8355E; color: #FFFFFF; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">تتبع</a></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 20px; background: #FFFFFF">
+        <div style="display: flex; gap: 12px; align-items: center">
+          <img src="img/cake.jpg" alt="" style="width: 64px; height: 64px; border-radius: 14px; object-fit: cover">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 14px">طلب [#0000]</strong><span style="font-size: 12px; color: #6B4336">[التاريخ] · [عدد] منتجات</span></span>
+          <span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #B8355E; color: #FFFFFF; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center">مع المندوب</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #F7E3E8; padding-top: 12px"><strong style="font-size: 15px; color: #B8355E">[—] ج.م</strong><a href="#tracking" style="height: 40px; padding: 0 18px; border-radius: 20px; background: #B8355E; color: #FFFFFF; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">تتبع</a></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 20px; background: #FFFFFF">
+        <div style="display: flex; gap: 12px; align-items: center">
+          <img src="img/travel_box.jpg" alt="" style="width: 64px; height: 64px; border-radius: 14px; object-fit: cover">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 14px">طلب [#0000]</strong><span style="font-size: 12px; color: #6B4336">[التاريخ] · [عدد] منتجات</span></span>
+          <span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #EFE4DF; color: #3E1F16; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center">تم التوصيل</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #F7E3E8; padding-top: 12px"><strong style="font-size: 15px; color: #B8355E">[—] ج.م</strong><a href="#cart" style="height: 40px; padding: 0 18px; border-radius: 20px; border: 1.5px solid #B8355E; box-sizing: border-box; color: #B8355E; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">اطلب تاني</a></div>
+      </div>
+  </div>
+  <nav aria-label="التنقل الرئيسي" style="position: absolute; left: 12px; right: 12px; bottom: 14px; height: 68px; border-radius: 34px; background: #3E1F16; display: flex; justify-content: space-around; align-items: center">
+    <a href="#home" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 21V10l8-6 8 6v11h-5v-6H9v6z"/></svg>الرئيسية</a>
+    <a href="#categories" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>الأقسام</a>
+    <a href="#favorites" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>المفضلة</a>
+    <a href="#orders" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #F9D3DB; font-size: 11px; min-width: 56px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8829E" stroke-width="1.8"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg>طلباتي</a>
+    <a href="#account" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</a>
+  </nav>
+</section>
+<section class="scr" id="s-account" aria-label="حسابي" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px">
+    <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 26px; height: 44px; display: flex; align-items: center">حسابي</h1>
+    <div style="display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 22px; background: #3E1F16; color: #FFF6F7">
+      <span aria-hidden="true" style="width: 58px; height: 58px; border-radius: 29px; background: #E8829E; color: #3E1F16; display: flex; align-items: center; justify-content: center; font-family: 'El Messiri', serif; font-size: 24px; font-weight: 700">ش</span>
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 16px">[اسم العميل]</strong><span style="font-size: 13px; color: #F9D3DB; direction: ltr; text-align: right">[رقم الموبايل]</span></span>
+      <a href="#" data-noop style="height: 36px; padding: 0 14px; border-radius: 18px; background: #FFF6F7; color: #B8355E; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center">تعديل</a>
+    </div>
+    <div style="border-radius: 20px; background: #FFFFFF; overflow: hidden">
+      <a href="#orders" style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #3E1F16; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">طلباتي</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+      <a href="#addresses" style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #3E1F16; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">العناوين</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+      <a href="#favorites" style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #3E1F16; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">المفضلة</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+      <a href="#notifications" style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #3E1F16; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">الإشعارات</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+      <a href="#" data-noop style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #3E1F16; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">اللغة · العربية</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+    </div>
+    <div style="border-radius: 20px; background: #FFFFFF; overflow: hidden">
+      <a href="#" data-noop style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #3E1F16; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">كلّمنا واتساب</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+      <a href="#" data-noop style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #3E1F16; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">عن شيكولانا</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+      <a href="#login" style="display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: #B8355E; border-bottom: 1px solid #F7E3E8">
+        <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 12px; background: #FCE8ED; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B8355E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></span>
+        <span style="flex: 1; font-size: 14px; font-weight: 500">تسجيل الخروج</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C98B7A" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+      </a>
+    </div>
+  </div>
+  <nav aria-label="التنقل الرئيسي" style="position: absolute; left: 12px; right: 12px; bottom: 14px; height: 68px; border-radius: 34px; background: #3E1F16; display: flex; justify-content: space-around; align-items: center">
+    <a href="#home" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 21V10l8-6 8 6v11h-5v-6H9v6z"/></svg>الرئيسية</a>
+    <a href="#categories" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>الأقسام</a>
+    <a href="#favorites" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>المفضلة</a>
+    <a href="#orders" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg>طلباتي</a>
+    <a href="#account" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #F9D3DB; font-size: 11px; min-width: 56px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8829E" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</a>
+  </nav>
+</section>
+<section class="scr" id="s-addresses" aria-label="العناوين" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 14px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#account" aria-label="رجوع" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px; flex: 1">العناوين</h1>
+    </header>
+    <div aria-label="خريطة" role="img" style="height: 180px; border-radius: 22px; background: #F9E7EB; position: relative; overflow: hidden">
+      <div style="position: absolute; inset: 0; background-image: linear-gradient(#FFFFFF 2px, transparent 2px), linear-gradient(90deg, #FFFFFF 2px, transparent 2px); background-size: 46px 46px; opacity: 0.9"></div>
+      <div style="position: absolute; top: 70px; left: -20px; width: 460px; height: 18px; background: #FFFFFF; transform: rotate(-12deg)"></div>
+      <span style="position: absolute; top: 52px; left: 175px; width: 40px; height: 40px; border-radius: 20px 20px 20px 0; transform: rotate(-45deg); background: #B8355E; box-shadow: 0 6px 14px rgba(184,53,94,0.4)"></span>
+      <span style="position: absolute; top: 66px; left: 189px; width: 12px; height: 12px; border-radius: 6px; background: #FFFFFF"></span>
+      <button style="position: absolute; bottom: 12px; right: 12px; height: 38px; padding: 0 14px; border-radius: 19px; border: 0; background: #FFFFFF; font: 600 13px 'IBM Plex Sans Arabic'; color: #3E1F16">استخدم موقعي الحالي</button>
+    </div>
+      <label style="display: flex; gap: 12px; padding: 14px; border-radius: 20px; border: 2px solid #B8355E; background: #FCE8ED">
+        <input type="radio" name="addr" checked style="width: 20px; height: 20px; accent-color: #B8355E; margin: 2px 0 0">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 15px">البيت</strong><span style="font-size: 13px; line-height: 1.6; color: #6B4336">[المنطقة] — [الشارع، العمارة، الدور، الشقة]</span><span style="font-size: 13px; color: #6B4336; direction: ltr; text-align: right">[رقم الموبايل]</span></span>
+        <a href="#" data-noop style="font-size: 13px; font-weight: 600; height: 32px">تعديل</a>
+      </label>
+      <label style="display: flex; gap: 12px; padding: 14px; border-radius: 20px; border: 1px solid #F2D6DC; background: #FFFFFF">
+        <input type="radio" name="addr" style="width: 20px; height: 20px; accent-color: #B8355E; margin: 2px 0 0">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 15px">الشغل</strong><span style="font-size: 13px; line-height: 1.6; color: #6B4336">[المنطقة] — [الشارع، العمارة، الدور، الشقة]</span><span style="font-size: 13px; color: #6B4336; direction: ltr; text-align: right">[رقم الموبايل]</span></span>
+        <a href="#" data-noop style="font-size: 13px; font-weight: 600; height: 32px">تعديل</a>
+      </label>
+    <button style="height: 52px; border-radius: 26px; border: 1.5px dashed #B8355E; background: transparent; font: 600 14px 'IBM Plex Sans Arabic'; color: #B8355E">+ أضف عنوان جديد</button>
+  </div>
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 24px"><a href="#checkout" style="height: 54px; border-radius: 27px; background: #B8355E; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">توصيل للعنوان ده</a></div>
+</section>
+<section class="scr" id="s-favorites" aria-label="المفضلة" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px">
+    <div style="display: flex; justify-content: space-between; align-items: center; height: 44px"><h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 26px">المفضلة</h1><span style="font-size: 13px; color: #6B4336">٤ منتجات</span></div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/rose_box.jpg" alt="بوكس القلب بالورد" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">بوكس القلب بالورد</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف بوكس القلب بالورد للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#E8829E" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/cake.jpg" alt="تورتة شيكولاتة" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">تورتة شيكولاتة</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف تورتة شيكولاتة للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#E8829E" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/strawberries.jpg" alt="فراولة بالشيكولاتة" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">فراولة بالشيكولاتة</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف فراولة بالشيكولاتة للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#E8829E" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      <div style="position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(184,53,94,0.08)">
+        <a href="#product" style="display: flex; flex-direction: column; gap: 8px; color: #3E1F16">
+          <img src="img/truffle_box.jpg" alt="بوكس ٩ ترافل" style="width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; object-fit: cover; display: block">
+          <strong style="font-size: 14px">بوكس ٩ ترافل</strong>
+        </a>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600; color: #B8355E">[السعر] ج.م</span><button aria-label="أضف بوكس ٩ ترافل للسلة" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: #B8355E; color: #FFFFFF; font-size: 18px">+</button></div>
+        <button aria-label="مفضلة" style="position: absolute; top: 16px; left: 16px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#E8829E" stroke="#B8355E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <nav aria-label="التنقل الرئيسي" style="position: absolute; left: 12px; right: 12px; bottom: 14px; height: 68px; border-radius: 34px; background: #3E1F16; display: flex; justify-content: space-around; align-items: center">
+    <a href="#home" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 21V10l8-6 8 6v11h-5v-6H9v6z"/></svg>الرئيسية</a>
+    <a href="#categories" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>الأقسام</a>
+    <a href="#favorites" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #F9D3DB; font-size: 11px; min-width: 56px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8829E" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>المفضلة</a>
+    <a href="#orders" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg>طلباتي</a>
+    <a href="#account" style="display: flex; flex-direction: column; align-items: center; gap: 2px; color: #E9D7D2; font-size: 11px; min-width: 56px; font-weight: 400"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9D7D2" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</a>
+  </nav>
+</section>
+<section class="scr" id="s-notifications" aria-label="الإشعارات" dir="rtl" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF6F7; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #3E1F16">
+  <div style="display: flex; flex-direction: column; gap: 10px; padding: 20px">
+    <header style="display: flex; align-items: center; gap: 12px">
+      <a href="#account" aria-label="رجوع" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3E1F16" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'El Messiri', serif; font-size: 24px; flex: 1">الإشعارات</h1>
+      <button style="border: 0; background: none; font: 600 13px 'IBM Plex Sans Arabic'; color: #B8355E; height: 44px">قراءة الكل</button>
+    </header>
+    <strong style="font-size: 14px; color: #6B4336; padding: 6px 4px 0">النهارده</strong>
+      <div style="display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: #FFFFFF; border: 1px solid #F2D6DC">
+        <span aria-hidden="true" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #B8355E; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 14px">طلبك خرج مع المندوب</strong><span style="font-size: 13px; line-height: 1.6; color: #6B4336">طلب [#0000] في الطريق ليك — متوقع يوصل [الوقت].</span><span style="font-size: 12px; color: #8E5A4A">من [١٠ دقايق]</span></span><span aria-label="جديد" style="width: 8px; height: 8px; border-radius: 4px; background: #B8355E; flex: none; margin-top: 6px"></span>
+      </div>
+      <div style="display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: #FFFFFF; border: 1px solid #F2D6DC">
+        <img src="img/gift_box.jpg" alt="" style="width: 44px; height: 44px; flex: none; border-radius: 22px; object-fit: cover">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 14px">عيد الأم قرّب</strong><span style="font-size: 13px; line-height: 1.6; color: #6B4336">بوكسات عيد الأم نزلت — احجز ميعاد التوصيل بدري.</span><span style="font-size: 12px; color: #8E5A4A">من [ساعتين]</span></span><span aria-label="جديد" style="width: 8px; height: 8px; border-radius: 4px; background: #B8355E; flex: none; margin-top: 6px"></span>
+      </div>
+    <strong style="font-size: 14px; color: #6B4336; padding: 6px 4px 0">قبل كده</strong>
+      <div style="display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: transparent; border: 1px solid transparent">
+        <span aria-hidden="true" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #3E1F16; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 14px">تم توصيل طلبك</strong><span style="font-size: 13px; line-height: 1.6; color: #6B4336">قولّنا رأيك في البوكس — تقييمك بيفرق معانا.</span><span style="font-size: 12px; color: #8E5A4A">[أمس]</span></span>
+      </div>
+      <div style="display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: transparent; border: 1px solid transparent">
+        <span aria-hidden="true" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #E8829E; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 14px">كود خصم لأول طلب</strong><span style="font-size: 13px; line-height: 1.6; color: #6B4336">استخدم الكود [CODE] على أول طلب من التطبيق.</span><span style="font-size: 12px; color: #8E5A4A">[من ٣ أيام]</span></span>
+      </div>
+  </div>
+</section>
+      </div>
+    </div>
+</main>
+<script>
+{
+const ids=["splash", "onboarding", "login", "otp", "home", "categories", "product-list", "search", "product", "build-box", "cart", "checkout", "success", "tracking", "orders", "account", "addresses", "favorites", "notifications"];
+const scr=document.getElementById('screen'),dev=document.getElementById('device');
+let splashT;
+function show(){
+  let h=location.hash.slice(1);if(!ids.includes(h))h='splash';
+  scr.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+h));
+  const cur=document.getElementById('s-'+h);cur&&cur.querySelectorAll('*').forEach(e=>{if(e.scrollTop)e.scrollTop=0});
+  clearTimeout(splashT);if(h==='splash')splashT=setTimeout(()=>{if(location.hash.slice(1)==='splash'||!location.hash)location.hash='onboarding'},2600);
+}
+function fit(){
+  const vw=innerWidth,vh=(window.visualViewport?visualViewport.height:innerHeight);
+  const pad=vw>=600?48:0;
+  const k=Math.min((vw-pad)/390,(vh-pad)/844,vw>=600?1:9);
+  dev.style.transform='scale('+k+')';
+}
+addEventListener('hashchange',show);addEventListener('resize',fit);window.visualViewport&&visualViewport.addEventListener('resize',fit);
+scr.addEventListener('click',e=>{
+  const t=e.target;
+  const noop=t.closest('[data-noop]');if(noop){e.preventDefault();return}
+  const b=t.closest('button,span');if(!b||!scr.contains(b))return;
+  const lab=b.getAttribute('aria-label')||'';
+  if(b.tagName==='BUTTON'&&/^(زيادة|تقليل)/.test(lab)){
+    const p=b.parentElement;let node=[...p.childNodes].find(n=>n!==b&&n.nodeName!=='BUTTON'&&/^\d+$/.test(n.textContent.trim()));
+    if(node){let v=+node.textContent.trim()+(lab.startsWith('زيادة')?1:-1);if(v<0)v=0;node.textContent=v}
+    e.preventDefault();return;
+  }
+  if(b.tagName==='BUTTON'&&/مفضلة/.test(lab)){
+    const path=b.querySelector('path'),svg=b.querySelector('svg');const on=svg.getAttribute('fill')!=='none';
+    svg.setAttribute('fill',on?'none':'#E8829E');e.preventDefault();return;
+  }
+  if(b.closest('a')||lab)return;
+  const sib=[...b.parentElement.children].filter(x=>x.tagName===b.tagName);
+  if(sib.length<2)return;
+  const st=sib.map(x=>x.getAttribute('style'));
+  const counts={};st.forEach(x=>counts[x]=(counts[x]||0)+1);
+  if(Object.keys(counts).length!==2)return;
+  const act=sib.find(x=>counts[x.getAttribute('style')]===1);
+  const inact=sib.find(x=>x!==act);
+  if(!act||!inact||act===b)return;
+  const A=act.getAttribute('style'),I=inact.getAttribute('style');
+  sib.forEach(x=>x.setAttribute('style',I));b.setAttribute('style',A);
+  if(b.getAttribute('role')==='tab'){sib.forEach(x=>x.setAttribute('aria-selected',x===b))}
+});
+scr.querySelectorAll('form').forEach(f=>f.addEventListener('submit',e=>e.preventDefault()));
+fit();show();
+}
+</script>
+</body>
+</html>
