@@ -3,10 +3,9 @@
 Production store (CHOCOLANA-004): Next.js App Router + TypeScript, Firestore,
 Firebase Auth for admin. The previous clickable preview lives on `main`
 (`index.html`); this branch (`feature/chocolana-production`) adds the real app
-without touching `main`. The storefront UI is built on `feature/chocolana-ui`
-on top of this scaffold. API contract: [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+without touching `main`. The bilingual storefront is at `/` and the authenticated management dashboard at `/admin` on the UI branch. API contract: [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
 
-## Local development (emulator only, no billing)
+## Isolated cloud development (emulator only, no billing; not on owner laptop)
 ```bash
 npm install
 cp .env.example .env.local   # fill public Firebase config when available
@@ -22,8 +21,20 @@ npm run lint
 npm test          # unit tests
 npm run test:rules  # Firestore rules tests against the emulator (needs Java)
 npm run build
-npm run test:api    # HTTP integration tests against fresh local Firestore/Auth emulators
+npm run test:api    # HTTP integration tests against fresh isolated Firestore/Auth emulators
+# Cloud/CI only (do NOT run Firebase emulators on the owner laptop):
+npx playwright install chromium
+npm run test:browser # builds an emulator-configured Next.js app, seeds disposable data, tests real browser flows
 ```
+
+## Launch checklist
+
+- Use a separate Firebase project for the live store. Enable email/password Authentication and create Firestore; verify region and billing plan.
+- Configure the public Firebase SDK settings and server-only Admin credentials in the hosting environment, not Git or chat. Remove all emulator environment variables for a production deployment. Rebuild after setting public variables.
+- Provision the shop owner account through Firebase Authentication, then create `admins/<uid>` with `active: true` via the trusted console/Admin SDK. Do not expose a public admin signup path.
+- Deploy the approved rules/indexes only to the intended live Firebase project and verify indexes are ready. Configure store settings (delivery fee, pickup and ordering status) via the authenticated dashboard.
+- Verify the live setup: catalog, pickup/delivery checkout with approved test data, order appearance and cancellation, and non-admin denial. Keep ordering closed until the launch checks pass.
+- Optional image provider remains off by default: use public HTTPS image URLs; storage provisioning and billing require separate approval.
 
 ## Production notes
 - Never commit real secrets; Admin credentials come from environment variables

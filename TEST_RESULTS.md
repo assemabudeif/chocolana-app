@@ -19,3 +19,11 @@ No `.env`, credentials, or `node_modules` in this package.
 - Typecheck, lint, unit (11/11), production build: PASS.
 - Firestore rules: PASS 5/5; HTTP API integration: PASS 15/15 against isolated cloud-hosted Firestore/Auth emulators. The first attempt was paused, then resumed after owner approved cloud-only testing. No emulator ran on owner laptop. Production Firebase/index readiness and browser UI are not yet verified.
 - Changes: deny direct client writes even for admins; fix Mallawi as server-side delivery city; declare composite query indexes; expand rules tests and add HTTP integration tests.
+
+## Storefront and admin integration (2026-12-23)
+
+- `npm run typecheck`, `npm run lint`, `npm run build` (no emulator public config): PASS.
+- Unit validation: 12/12, including clearing optional localized product descriptions.
+- Firestore rules: 5/5; API integration: 15/15 (isolated cloud Firestore/Auth emulators).
+- Browser integration: 15/15 using Chromium with production Next.js build configured for isolated test Firebase. Verified Arabic/English direction, mobile/desktop widths, genuine admin authentication and non-admin denial, create category/product, price in integer piasters, editing/clearing description, store settings, product search/detail, checkout COD with server total/stock, order visible to admin, cancellation/restock and logout.
+- Total: 47 passed checks across four suites. No emulator on owner's laptop, no live Firebase or actual customer orders used. Live Firebase configuration, deployment, domain and production checkout remain unverified.

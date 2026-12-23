@@ -67,7 +67,12 @@ export function parseProductInput(body: unknown, partial: boolean): Record<strin
   const out: Record<string, unknown> = {};
   const textFields = ["sku", "slug", "nameAr", "nameEn", "descriptionAr", "descriptionEn", "categoryId"] as const;
   for (const f of textFields) {
-    if (body[f] !== undefined) out[f] = str(body[f], f, f.startsWith("description") ? 2000 : 200);
+    if (body[f] !== undefined) {
+      if (f.startsWith("description")) {
+        if (typeof body[f] !== "string" || body[f].length > 2000) throw badRequest(`Invalid ${f}`);
+        out[f] = body[f].trim();
+      } else out[f] = str(body[f], f, 200);
+    }
     else if (!partial && f !== "descriptionAr" && f !== "descriptionEn") throw badRequest(`${f} is required`);
   }
   if (body.pricePiasters !== undefined) {

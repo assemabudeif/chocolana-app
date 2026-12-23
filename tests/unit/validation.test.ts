@@ -56,6 +56,9 @@ describe("canTransition", () => {
 });
 
 describe("parseProductInput", () => {
+  it("allows clearing optional localized descriptions", () => {
+    expect(parseProductInput({ descriptionAr: "", descriptionEn: "   " }, true)).toEqual({ descriptionAr: "", descriptionEn: "" });
+  });
   it("requires integer piasters price", () => {
     expect(() => parseProductInput({ sku: "S", slug: "s", nameAr: "a", nameEn: "b", categoryId: "c", pricePiasters: 10.5 }, false)).toThrow();
     const p = parseProductInput({ sku: "S", slug: "s", nameAr: "a", nameEn: "b", categoryId: "c", pricePiasters: 1000 }, false);

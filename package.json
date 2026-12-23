@@ -12,7 +12,8 @@
     "test:rules": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"vitest run tests/rules\"",
     "emulators": "firebase emulators:start --only firestore,auth --project demo-chocolana",
     "seed:emulator": "node scripts/seed-emulator.mjs",
-    "test:api": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-api-emulator.mjs\""
+    "test:api": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-api-emulator.mjs\"",
+    "test:browser": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-browser-emulator.mjs\""
   },
   "dependencies": {
     "firebase": "^11.0.0",
@@ -29,6 +30,7 @@
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.5.0",
     "firebase-tools": "^13.35.1",
+    "playwright": "^1.62.1",
     "typescript": "^5.0.0",
     "vitest": "^3.0.0"
   }
