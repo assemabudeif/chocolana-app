@@ -1,0 +1,12 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /products/{allPaths=**} {
+      allow read: if true;
+      allow write: if false; // uploads go through signed URLs issued by the admin API
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
