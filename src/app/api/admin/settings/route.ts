@@ -2,6 +2,7 @@ import { requireAdmin } from "@/lib/auth";
 import { badRequest, errorResponse } from "@/lib/errors";
 import { db } from "@/lib/firebase-admin";
 import { getStoreSettings } from "@/lib/settings";
+import { DELIVERY_CITY_AR, DELIVERY_CITY_EN } from "@/lib/validation";
 import { Timestamp } from "firebase-admin/firestore";
 
 export const dynamic = "force-dynamic";
@@ -31,11 +32,10 @@ export async function PATCH(req: Request) {
         patch[f] = body[f];
       }
     }
-    for (const f of ["deliveryCityAr", "deliveryCityEn"] as const) {
-      if (body[f] !== undefined) {
-        if (typeof body[f] !== "string" || !body[f].trim()) throw badRequest(`${f} must be a non-empty string`);
-        patch[f] = (body[f] as string).trim();
-      }
+    // The delivery area is fixed; accept unchanged fields from existing clients only.
+    if ((body.deliveryCityAr !== undefined && body.deliveryCityAr !== DELIVERY_CITY_AR) ||
+        (body.deliveryCityEn !== undefined && body.deliveryCityEn !== DELIVERY_CITY_EN)) {
+      throw badRequest("Delivery city is fixed to Mallawi");
     }
     await db().collection("settings").doc("store").set(patch, { merge: true });
     return Response.json({ settings: await getStoreSettings() });

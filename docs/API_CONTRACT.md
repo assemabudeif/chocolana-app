@@ -54,7 +54,7 @@ Header: `Authorization: Bearer <idToken>`; the user must have `admins/{uid}.acti
 - `GET /api/admin/orders?status=`, `PATCH /api/admin/orders/<id>` with
   `{ "status": "pending|confirmed|preparing|out_for_delivery|delivered|cancelled" }`
   (cancelling restores stock exactly once)
-- `GET|PATCH /api/admin/settings` (delivery fee, orderingOpen, pickupEnabled, delivery city)
+- `GET|PATCH /api/admin/settings` (delivery fee, orderingOpen, pickupEnabled; delivery city is fixed/read-only)
 - `POST /api/admin/uploads { filename, contentType }` → `{ uploadUrl, publicUrl }`,
   or `501 IMAGE_STORAGE_NOT_CONFIGURED` when storage is not configured
   (default; admins paste an `imageUrl` instead — no billing required).
@@ -62,6 +62,6 @@ Header: `Authorization: Bearer <idToken>`; the user must have `admins/{uid}.acti
 ## Firestore
 Collections: `categories`, `products`, `orders`, `admins`, `settings/store`,
 `idempotencyKeys`. Public read for active catalog/settings only; client writes are
-denied; orders are created only by the server (Admin SDK).
+denied for all clients, including authenticated admins; all writes go through the validated server API (Admin SDK). Admins can read orders and hidden catalog. The delivery city is fixed in server code independently of stored settings. Composite query indexes are declared in `firestore.indexes.json`.
 
 Out of launch scope (demo only): box designer, coupons, gift cards.

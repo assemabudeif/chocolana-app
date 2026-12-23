@@ -1,4 +1,5 @@
 import { db } from "./firebase-admin";
+import { DELIVERY_CITY_AR, DELIVERY_CITY_EN } from "./validation";
 
 export interface StoreSettings {
   orderingOpen: boolean;
@@ -14,8 +15,8 @@ export async function getStoreSettings(): Promise<StoreSettings> {
   return {
     orderingOpen: s.orderingOpen !== false,
     deliveryFeePiasters: typeof s.deliveryFeePiasters === "number" ? s.deliveryFeePiasters : null,
-    deliveryCityAr: typeof s.deliveryCityAr === "string" ? s.deliveryCityAr : "ملوي",
-    deliveryCityEn: typeof s.deliveryCityEn === "string" ? s.deliveryCityEn : "Mallawi",
+    deliveryCityAr: DELIVERY_CITY_AR,
+    deliveryCityEn: DELIVERY_CITY_EN,
     pickupEnabled: s.pickupEnabled !== false,
     currency: "EGP",
   };

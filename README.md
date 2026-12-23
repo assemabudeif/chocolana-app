@@ -22,6 +22,7 @@ npm run lint
 npm test          # unit tests
 npm run test:rules  # Firestore rules tests against the emulator (needs Java)
 npm run build
+npm run test:api    # HTTP integration tests against fresh local Firestore/Auth emulators
 ```
 
 ## Production notes
@@ -29,6 +30,7 @@ npm run build
   (see `.env.example`).
 - Image storage defaults to `IMAGE_STORAGE_PROVIDER=none` (admins paste image
   URLs). Enable `firebase-storage` only after the owner approves billing.
+- Before an approved launch, apply Firestore rules and composite indexes from firebase.json; verify the indexes are ready.
 - No deploy and no production Firestore use without the owner's approval.
 
 Designed & built by **Assem Abu Deif** — [assemabudeif.com](https://assemabudeif.com)

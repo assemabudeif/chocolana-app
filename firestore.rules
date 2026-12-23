@@ -8,19 +8,20 @@ service cloud.firestore {
     }
     match /categories/{id} {
       allow read: if resource.data.active == true || isAdmin();
-      allow write: if isAdmin();
+      allow write: if false;
     }
     match /products/{id} {
       allow read: if resource.data.active == true || isAdmin();
-      allow write: if isAdmin();
+      allow write: if false;
     }
     match /settings/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if false;
     }
-    // Orders are created only by the server (Admin SDK). Guests never read/write directly.
+    // All writes go through validated API routes (Admin SDK). Guests never read orders.
     match /orders/{id} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if false;
     }
     match /idempotencyKeys/{id} {
       allow read, write: if false;

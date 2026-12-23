@@ -125,10 +125,12 @@ export function parseCategoryInput(body: unknown, partial: boolean): Record<stri
   return out;
 }
 
-export const DELIVERY_CITY_ALIASES = ["ملوي", "الملوي", "mallawi", "mallawy"];
-export function isDeliveryCity(city: string, allowed: string[] = DELIVERY_CITY_ALIASES): boolean {
+export const DELIVERY_CITY_AR = "ملوي";
+export const DELIVERY_CITY_EN = "Mallawi";
+const DELIVERY_CITY_ALIASES = ["ملوي", "الملوي", "mallawi", "mallawy"];
+export function isDeliveryCity(city: string): boolean {
   const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
-  return allowed.map(norm).includes(norm(city));
+  return DELIVERY_CITY_ALIASES.map(norm).includes(norm(city));
 }
 export function canonicalOrderPayload(input: CreateOrderInput): string {
   return JSON.stringify({

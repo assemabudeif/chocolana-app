@@ -49,9 +49,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
     let deliveryFeePiasters = 0;
     if (input.fulfillment === "delivery") {
       // Delivery is Mallawi-only (business rule), enforced server-side.
-      const allowedCities = [settings.deliveryCityAr, settings.deliveryCityEn].filter(
-        (v): v is string => typeof v === "string" && v.length > 0);
-      if (!input.address || !isDeliveryCity(input.address.city, allowedCities.length ? allowedCities : undefined)) {
+      if (!input.address || !isDeliveryCity(input.address.city)) {
         throw new ApiError(400, "DELIVERY_CITY_NOT_SUPPORTED", "Delivery is available inside Mallawi only");
       }
       if (typeof settings.deliveryFeePiasters !== "number") {

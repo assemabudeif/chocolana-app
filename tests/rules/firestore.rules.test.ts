@@ -15,6 +15,9 @@ beforeAll(async () => {
     await setDoc(doc(db, "products/hidden1"), { active: false, nameAr: "y" });
     await setDoc(doc(db, "orders/o1"), { status: "pending" });
     await setDoc(doc(db, "admins/admin1"), { active: true });
+    await setDoc(doc(db, "admins/admin2"), { active: false });
+    await setDoc(doc(db, "settings/store"), { orderingOpen: true });
+    await setDoc(doc(db, "categories/c1"), { active: true });
   });
 });
 afterAll(async () => { await env?.cleanup(); });
@@ -36,9 +39,22 @@ describe("firestore.rules", () => {
     await assertFails(getDoc(doc(db, "orders/o1")));
     await assertFails(setDoc(doc(db, "products/active1"), { active: false }));
   });
-  it("active admins can read orders and write products", async () => {
+  it("active admins can read orders and hidden catalog but cannot write directly", async () => {
     const db = env.authenticatedContext("admin1").firestore();
     await assertSucceeds(getDoc(doc(db, "orders/o1")));
-    await assertSucceeds(setDoc(doc(db, "products/active1"), { active: true, nameAr: "z" }));
+    await assertSucceeds(getDoc(doc(db, "products/hidden1")));
+    await assertFails(setDoc(doc(db, "products/active1"), { stock: 1000 }));
+    await assertFails(setDoc(doc(db, "categories/c1"), { active: false }));
+    await assertFails(setDoc(doc(db, "settings/store"), { deliveryCityEn: "Cairo" }));
+    await assertFails(setDoc(doc(db, "orders/o1"), { status: "cancelled" }));
+    await assertFails(setDoc(doc(db, "orders/new"), { status: "pending" }));
+    await assertFails(setDoc(doc(db, "admins/other"), { active: true }));
+    await assertFails(setDoc(doc(db, "idempotencyKeys/key"), { orderId: "o1" }));
+  });
+  it("inactive admins cannot read orders, write products, or elevate themselves", async () => {
+    const db = env.authenticatedContext("admin2").firestore();
+    await assertFails(getDoc(doc(db, "orders/o1")));
+    await assertFails(setDoc(doc(db, "products/active1"), { stock: 1000 }));
+    await assertFails(setDoc(doc(db, "admins/admin2"), { active: true }));
   });
 });
