@@ -42,8 +42,8 @@
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
 .card{border:1px solid var(--border,#f2d6dc);border-radius:20px;overflow:hidden;background:#fff;box-shadow:var(--shadow);display:flex;flex-direction:column}
 .productImageButton{border:none;padding:0;width:100%;display:block;background:none}
-.imageBox{background:var(--surface-soft,#fce8ed);width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
-.imageBox img{width:100%;height:100%;object-fit:cover}
+.imageBox{position:relative;background:var(--surface-soft,#fce8ed);width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
+.imageBox img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
 .placeholder{font-size:2.5rem;color:var(--accent,#b8355e);opacity:.42}
 .cardBody{display:flex;flex-direction:column;gap:10px;padding:15px;flex:1}
 .productName{border:none;padding:0;background:none;text-align:start;font-weight:700!important;color:var(--ink,#3e1f16);font-size:1.08rem!important;overflow-wrap:anywhere;flex:1}
@@ -62,7 +62,7 @@
 .panelHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border,#f2d6dc);padding-bottom:16px;margin-bottom:18px}
 .iconButton{background:var(--surface-soft,#fce8ed);border:0;border-radius:50%;width:36px;height:36px;font-size:1.4rem!important}
 .detail{display:grid;gap:14px}
-.detail .imageBox{max-height:290px;aspect-ratio:1.5}
+.detail .imageBox{height:clamp(220px,38vh,300px);aspect-ratio:auto;border-radius:14px}
 .detail p{margin:0}
 .cartList{list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .cartList li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border,#f2d6dc);padding-block:10px}
@@ -90,7 +90,7 @@
 .success .summary{text-align:start}
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.heroBody{padding:30px 25px}.hero{min-height:320px}}
-@media(max-width:640px){.container{padding-inline:14px}.nav{min-height:65px;gap:8px}.links{display:none}.brand{gap:6px}.brand img{width:40px;height:40px}.brand strong{font-size:1.1rem}.brand small{font-size:.64rem}.actions{gap:5px}.actions .primary,.actions .secondary{padding:7px 8px;font-size:.78rem}.hero{grid-template-columns:1fr;margin-top:14px;border-radius:18px}.banner{min-height:0;max-height:240px;object-fit:contain;grid-row:1}.heroBody{padding:22px 18px;gap:12px}.hero h1{font-size:2rem}.heroBody>p:not(.eyebrow){font-size:.95rem}.perks{gap:6px}.perks>div{font-size:.68rem;padding:9px 5px;flex-direction:column;gap:1px}.perks span{font-size:1rem}.catalog{padding-block:28px 40px}.sectionHeading{align-items:stretch;flex-direction:column;gap:12px}.search{min-width:0}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{border-radius:14px}.cardBody{padding:10px;gap:6px}.cardBody .primary{font-size:.8rem;padding:9px 4px}.productName{font-size:.92rem!important}.price{font-size:1rem}.panel{padding:15px}.dialog{max-height:calc(100% - 16px)}}
+@media(max-width:640px){.container{padding-inline:14px}.nav{min-height:65px;gap:8px}.links{display:none}.brand{gap:6px}.brand img{width:40px;height:40px}.brand strong{font-size:1.1rem}.brand small{font-size:.64rem}.actions{gap:5px}.actions .primary,.actions .secondary{padding:7px 8px;font-size:.78rem}.hero{grid-template-columns:1fr;margin-top:14px;border-radius:18px}.banner{min-height:0;max-height:240px;object-fit:contain;grid-row:1}.heroBody{padding:22px 18px;gap:12px}.hero h1{font-size:2rem}.heroBody>p:not(.eyebrow){font-size:.95rem}.perks{gap:6px}.perks>div{font-size:.68rem;padding:9px 5px;flex-direction:column;gap:1px}.perks span{font-size:1rem}.catalog{padding-block:28px 40px}.sectionHeading{align-items:stretch;flex-direction:column;gap:12px}.search{min-width:0}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{border-radius:14px}.cardBody{padding:10px;gap:6px}.cardBody .primary{font-size:.8rem;padding:9px 4px}.productName{font-size:.92rem!important}.price{font-size:1rem}.panel{padding:15px}.dialog{max-height:calc(100% - 16px)}.detail .imageBox{height:240px}}
 @media(max-width:350px){.brand small{display:none}.actions .primary,.actions .secondary{padding-inline:5px}.grid{grid-template-columns:1fr}}
 
 .success strong { overflow-wrap: anywhere; word-break: break-word; }
