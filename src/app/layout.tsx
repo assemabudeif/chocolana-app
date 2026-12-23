@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { El_Messiri, IBM_Plex_Sans_Arabic, Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { siteName, siteUrl } from "@/lib/site-seo";
 
 const arabicDisplay = El_Messiri({ subsets: ["arabic", "latin"], weight: ["500", "600", "700"], variable: "--font-ar-display-loaded", display: "swap" });
 const arabicBody = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], weight: ["400", "500", "600", "700"], variable: "--font-ar-loaded", display: "swap" });
@@ -8,7 +9,8 @@ const englishDisplay = Playfair_Display({ subsets: ["latin"], weight: ["600", "7
 const englishBody = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-en-loaded", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "شيكولانا — قصر السعادة | Chocolana", template: "%s | Chocolana" },
+  metadataBase: new URL(siteUrl),
+  title: { default: siteName, template: "%s | Chocolana" },
   description: "شيكولانا، متجر الشوكولاتة والهدايا في ملوي. Chocolana chocolate & gift store in Mallawi.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/img/icon-192.png", apple: "/img/icon-192.png" },

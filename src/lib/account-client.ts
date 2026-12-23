@@ -4,6 +4,7 @@ import {
   updatePassword,
   type User,
 } from "firebase/auth";
+export { formatCountForLang } from "./format";
 
 export interface CustomerProfile {
   uid: string;
@@ -60,15 +61,6 @@ export const MAX_ADDRESSES = 10;
 export const MIN_PASSWORD_LENGTH = 8;
 export const MALLAWI_CITY_EN = "Mallawi";
 export const MALLAWI_CITY_AR = "ملوي";
-
-const ARABIC_INDIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
-
-/** Formats integer counts using Arabic-Indic numerals in Arabic UI and ASCII digits in English UI. */
-export function formatCountForLang(value: number, lang: "ar" | "en"): string {
-  const raw = String(value);
-  if (lang !== "ar") return raw;
-  return raw.replace(/\d/g, (digit) => ARABIC_INDIC_DIGITS[Number(digit)] ?? digit);
-}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EGYPT_MOBILE_RE = /^01[0125]\d{8}$/;

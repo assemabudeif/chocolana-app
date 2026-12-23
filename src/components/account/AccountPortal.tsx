@@ -46,6 +46,12 @@ import {
   type CustomerProfile,
   type DeletionRequestResponse,
 } from "@/lib/account-client";
+import SiteFooter from "@/components/shared/SiteFooter";
+import {
+  resolveAccountFulfillmentCopy,
+  type FulfillmentCopyStatus,
+  type StoreFulfillmentSettings,
+} from "@/lib/store-fulfillment";
 import styles from "./Account.module.css";
 
 type Lang = "ar" | "en";
@@ -69,14 +75,13 @@ const copy = {
     language: "English",
     eyebrow: "حساب العميل",
     guestTitle: "سجّل الدخول أو اعمل حسابك",
-    guestSubtitle: "احفظ بياناتك وعناوينك في ملوي. الشراء كزائر شغال زي ما هو.",
+    guestSubtitle: "احفظ بياناتك وعناوينك في ملوي. إنشاء حساب مش شرط للطلب.",
     signedInTitle: "حسابي",
     signedInSubtitle: "بياناتك وعناوينك في مكان واحد.",
     backToShop: "شوف المنتجات",
     guestNoteHeading: "متجر شيكولانا في ملوي",
     guestBullets: [
-      "تقدر تطلب كزائر من غير تسجيل دخول في أي وقت.",
-      "احفظ بيانات التواصل وعناوينك داخل ملوي عشان التوصيل يبقى أسرع بعدين.",
+      "تقدر تطلب كزائر من غير تسجيل دخول لما الطلبات تكون متاحة.",
       "تسجيل الدخول واستعادة كلمة السر بحساب محمي بكلمة سر.",
     ],
     tabLogin: "تسجيل الدخول",
@@ -120,9 +125,7 @@ const copy = {
     saveProfile: "احفظ",
     emailReadonlyHint: "الإيميل (مش بيتغير من هنا)",
     addressesHeading: "عناويني",
-    addressesLimitNote: "بنستخدمها في التوصيل داخل ملوي فقط. الحد الأقصى ١٠ عناوين.",
     addressesEmptyTitle: "لسه مفيش عناوين محفوظة",
-    addressesEmptyBody: "ضيف عنوانك الأول عشان التوصيل يبقى أسرع بعدين.",
     addAddressBtn: "ضيف عنوان",
     editAddressTitle: "عدّل العنوان",
     newAddressTitle: "عنوان جديد في ملوي",
@@ -158,8 +161,6 @@ const copy = {
     deletionSubmitted: "وصلنا طلبك. هنراجعه ونكلمك على إيميلك.",
     deletionOpen: "عندك طلب حذف مفتوح.",
     deletionAckRequired: "يرجى التأكيد قبل إرسال طلب الحذف.",
-    footer: "شيكولانا — قصر السعادة",
-    credit: "تصميم وتطوير",
     fieldErrors: {
       REQUIRED: "هذا الحقل مطلوب.",
       INVALID_EMAIL: "الإيميل مش مظبوط.",
@@ -199,14 +200,13 @@ const copy = {
     language: "العربية",
     eyebrow: "Customer account",
     guestTitle: "Log in or create your account",
-    guestSubtitle: "Save your details and Mallawi addresses. Guest checkout still works.",
+    guestSubtitle: "Save your details and Mallawi addresses. An account is not required to order.",
     signedInTitle: "My account",
     signedInSubtitle: "Your details and Mallawi addresses in one place.",
     backToShop: "Browse products",
     guestNoteHeading: "Shop with an account or as a guest",
     guestBullets: [
-      "Guest checkout stays available anytime without signing in.",
-      "Save your contact details and Mallawi delivery addresses to make delivery faster next time.",
+      "You can order as a guest without signing in when ordering is available.",
       "Sign-in and password recovery protected by your password.",
     ],
     tabLogin: "Log in",
@@ -250,9 +250,7 @@ const copy = {
     saveProfile: "Save",
     emailReadonlyHint: "Email (read-only)",
     addressesHeading: "My addresses",
-    addressesLimitNote: "Used for delivery in Mallawi only. Up to 10 addresses.",
     addressesEmptyTitle: "No saved addresses yet",
-    addressesEmptyBody: "Add your first address to make delivery faster next time.",
     addAddressBtn: "Add an address",
     editAddressTitle: "Edit address",
     newAddressTitle: "New Mallawi address",
@@ -288,8 +286,6 @@ const copy = {
     deletionSubmitted: "We've got your request. We'll review it and contact you by email.",
     deletionOpen: "You have an open deletion request.",
     deletionAckRequired: "Please confirm before sending your deletion request.",
-    footer: "Chocolana — Palace of Happiness",
-    credit: "Designed & built by",
     fieldErrors: {
       REQUIRED: "This field is required.",
       INVALID_EMAIL: "That email doesn't look right.",
@@ -388,6 +384,8 @@ export default function AccountPortal() {
   const [deletionBusy, setDeletionBusy] = useState(false);
   const [deletionResult, setDeletionResult] = useState<DeletionRequestResponse | null>(null);
   const [deletionError, setDeletionError] = useState<string | null>(null);
+  const [storeSettings, setStoreSettings] = useState<StoreFulfillmentSettings | null>(null);
+  const [storeSettingsStatus, setStoreSettingsStatus] = useState<FulfillmentCopyStatus>("loading");
 
   const t = copy[lang];
 
@@ -407,6 +405,26 @@ export default function AccountPortal() {
       /* storage unavailable */
     }
     setLangReady(true);
+
+    let active = true;
+    fetch("/api/settings", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("settings fetch failed");
+        const data = (await res.json()) as { settings?: StoreFulfillmentSettings };
+        if (!active) return;
+        if (data.settings) {
+          setStoreSettings(data.settings);
+          setStoreSettingsStatus("ready");
+        } else {
+          setStoreSettingsStatus("error");
+        }
+      })
+      .catch(() => {
+        if (active) setStoreSettingsStatus("error");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -876,6 +894,12 @@ export default function AccountPortal() {
   }
 
   const emailVerified = Boolean(profile?.emailVerified ?? user?.emailVerified);
+  const accountFulfillmentCopy = resolveAccountFulfillmentCopy(lang, storeSettingsStatus, storeSettings);
+  const guestBulletsList = [
+    t.guestBullets[0],
+    accountFulfillmentCopy.guestAddressBullet,
+    t.guestBullets[1],
+  ];
   const editingAddr = editingAddressId ? addresses.find((a) => a.id === editingAddressId) : undefined;
   const lockDefaultToggle = Boolean(editingAddr?.isDefault && addresses.length > 1);
   const deletionStatusValue = deletionResult?.deletionRequest?.status ?? deletionResult?.status;
@@ -1223,7 +1247,7 @@ export default function AccountPortal() {
             <aside className={styles.asideCard}>
               <h2>{t.guestNoteHeading}</h2>
               <ul className={styles.asideList}>
-                {t.guestBullets.map((item) => (
+                {guestBulletsList.map((item) => (
                   <li key={item}>
                     <span aria-hidden="true">◈</span>
                     <span>{item}</span>
@@ -1514,7 +1538,7 @@ export default function AccountPortal() {
                   <div className={styles.cardHeader}>
                     <div>
                       <h2 id="addresses-heading">{t.addressesHeading}</h2>
-                      <p className={styles.hint}>{t.addressesLimitNote}</p>
+                      <p className={styles.hint}>{accountFulfillmentCopy.addressesLimitNote}</p>
                     </div>
                     <span className={styles.badge}>
                       {formatCountForLang(addresses.length, lang)} / {formatCountForLang(MAX_ADDRESSES, lang)}
@@ -1680,7 +1704,7 @@ export default function AccountPortal() {
                   {addresses.length === 0 ? (
                     <div className={styles.emptyState}>
                       <strong>{t.addressesEmptyTitle}</strong>
-                      <p style={{ margin: 0 }}>{t.addressesEmptyBody}</p>
+                      <p style={{ margin: 0 }}>{accountFulfillmentCopy.addressesEmptyBody}</p>
                     </div>
                   ) : (
                     <ul className={styles.addressList}>
@@ -1758,18 +1782,13 @@ export default function AccountPortal() {
         )}
       </main>
 
-      <footer className={styles.footer}>
-        <div className={styles.container}>
-          <strong>{t.footer}</strong>
-          <p>
-            {t.credit} <a href="https://assemabudeif.com">Assem Abu Deif</a>
-          </p>
-          <div className={styles.footerLinks}>
-            <Link href="/">{t.home}</Link>
-            <Link href="/#catalog">{t.shop}</Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter
+        lang={lang}
+        currentRoute="account"
+        settingsStatus={storeSettingsStatus}
+        settings={storeSettings}
+        onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
+      />
     </div>
   );
 }

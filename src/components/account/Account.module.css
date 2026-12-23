@@ -529,32 +529,6 @@
   justify-items: center;
 }
 
-.footer {
-  background: var(--ink, #3e1f16);
-  color: #fce8ed;
-  padding: 24px 0;
-  text-align: center;
-  font-size: 0.88rem;
-}
-
-.footer p {
-  margin: 4px;
-}
-
-.footerLinks {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.footer a {
-  color: inherit;
-  font-weight: 600;
-  text-decoration: none;
-}
-
 @media (max-width: 860px) {
   .authShell,
   .dashboardGrid {

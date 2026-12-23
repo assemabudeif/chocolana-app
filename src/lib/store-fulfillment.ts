@@ -1,0 +1,254 @@
+export interface StoreFulfillmentSettings {
+  orderingOpen: boolean;
+  deliveryFeePiasters: number | null;
+  deliveryCityAr?: string;
+  deliveryCityEn?: string;
+  pickupEnabled: boolean;
+}
+
+export type FulfillmentCopyStatus = "loading" | "error" | "ready";
+
+export interface FulfillmentPerk {
+  key: string;
+  label: string;
+  icon: string;
+}
+
+export interface FulfillmentCopy {
+  heroText: string;
+  perks: FulfillmentPerk[];
+  footerSummary: string;
+  footerBadge: string;
+  footerFulfillmentLinkLabel: string;
+}
+
+const DEFAULT_CITY_AR = "ملوي";
+const DEFAULT_CITY_EN = "Mallawi";
+
+export interface AccountFulfillmentCopy {
+  guestAddressBullet: string;
+  addressesLimitNote: string;
+  addressesEmptyBody: string;
+}
+
+/**
+ * Derives account-page address and guest bullets from live store fulfillment settings.
+ */
+export function resolveAccountFulfillmentCopy(
+  lang: "ar" | "en",
+  status: FulfillmentCopyStatus,
+  settings?: StoreFulfillmentSettings | null,
+): AccountFulfillmentCopy {
+  const cityAr = settings?.deliveryCityAr?.trim() || DEFAULT_CITY_AR;
+  const cityEn = settings?.deliveryCityEn?.trim() || DEFAULT_CITY_EN;
+  const deliveryActive =
+    status === "ready" &&
+    Boolean(settings?.orderingOpen) &&
+    settings?.deliveryFeePiasters !== null &&
+    settings?.deliveryFeePiasters !== undefined;
+
+  if (deliveryActive) {
+    return lang === "ar"
+      ? {
+          guestAddressBullet: `احفظ بيانات التواصل وعناوينك داخل ${cityAr} عشان التوصيل يبقى أسرع بعدين.`,
+          addressesLimitNote: `بنستخدمها في التوصيل داخل ${cityAr} فقط. الحد الأقصى ١٠ عناوين.`,
+          addressesEmptyBody: "ضيف عنوانك الأول عشان التوصيل يبقى أسرع بعدين.",
+        }
+      : {
+          guestAddressBullet: `Save your contact details and ${cityEn} delivery addresses to make delivery faster next time.`,
+          addressesLimitNote: `Used for delivery in ${cityEn} only. Up to 10 addresses.`,
+          addressesEmptyBody: "Add your first address to make delivery faster next time.",
+        };
+  }
+
+  return lang === "ar"
+    ? {
+        guestAddressBullet: "احفظ بيانات التواصل وعناوينك في حسابك.",
+        addressesLimitNote: `احفظ عناوينك في ${cityAr} في حسابك. الحد الأقصى ١٠ عناوين.`,
+        addressesEmptyBody: `تقدر تحفظ عناوينك في ${cityAr} وتديرها من هنا.`,
+      }
+    : {
+        guestAddressBullet:
+          "Save your contact details and addresses in your account.",
+        addressesLimitNote: `Save your ${cityEn} addresses in your account. Up to 10 addresses.`,
+        addressesEmptyBody: `Save and manage your ${cityEn} addresses here.`,
+      };
+}
+
+/**
+ * Derives truthful hero, service perks, and footer copy strictly from store settings
+ * without promising disabled delivery or pickup options.
+ */
+export function resolveFulfillmentCopy(
+  lang: "ar" | "en",
+  status: FulfillmentCopyStatus,
+  settings?: StoreFulfillmentSettings | null,
+): FulfillmentCopy {
+  const cityAr = settings?.deliveryCityAr?.trim() || DEFAULT_CITY_AR;
+  const cityEn = settings?.deliveryCityEn?.trim() || DEFAULT_CITY_EN;
+  const areaAr = cityAr === DEFAULT_CITY_AR ? "ملوي، المنيا" : cityAr;
+  const areaEn = cityEn === DEFAULT_CITY_EN ? "Mallawi, Minya" : cityEn;
+  const storeDescAr = `متجر شوكولاتة وسناكس وحلوى وقهوة وهدايا في ${areaAr}.`;
+  const storeDescEn = `Chocolate, snacks, sweets, coffee, and gifts in ${areaEn}.`;
+
+  if (status !== "ready" || !settings) {
+    return lang === "ar"
+      ? {
+          heroText: `اختار اللي بتحبه من شيكولانا في ${areaAr} — شوكولاتة وسناكس وحلوى وقهوة وهدايا.`,
+          perks: [
+            { key: "city", label: `شيكولانا — ${cityAr}`, icon: "⌖" },
+            { key: "craft", label: "شوكولاتة وهدايا", icon: "◆" },
+            { key: "selection", label: "تشكيلة مختارة بعناية", icon: "◈" },
+          ],
+          footerSummary: storeDescAr,
+          footerBadge: `شيكولانا — ${cityAr}`,
+          footerFulfillmentLinkLabel: "معلومات الطلب",
+        }
+      : {
+          heroText: `Explore Chocolana in ${areaEn} — chocolate, snacks, sweets, coffee, and gifts.`,
+          perks: [
+            { key: "city", label: `Chocolana — ${cityEn}`, icon: "⌖" },
+            { key: "craft", label: "Chocolates & gifts", icon: "◆" },
+            { key: "selection", label: "Carefully curated selection", icon: "◈" },
+          ],
+          footerSummary: storeDescEn,
+          footerBadge: `Chocolana — ${cityEn}`,
+          footerFulfillmentLinkLabel: "Order info",
+        };
+  }
+
+  const orderingOpen = Boolean(settings.orderingOpen);
+  const deliveryActive =
+    orderingOpen &&
+    settings.deliveryFeePiasters !== null &&
+    settings.deliveryFeePiasters !== undefined;
+  const pickupActive = orderingOpen && Boolean(settings.pickupEnabled);
+
+  if (!orderingOpen) {
+    return lang === "ar"
+      ? {
+          heroText: `${storeDescAr} الطلبات مغلقة حاليًا.`,
+          perks: [
+            { key: "city", label: `شيكولانا — ${cityAr}`, icon: "⌖" },
+            { key: "craft", label: "شوكولاتة وهدايا", icon: "◆" },
+            { key: "closed", label: "الطلبات مغلقة حاليًا", icon: "◈" },
+          ],
+          footerSummary: `${storeDescAr} الطلبات مغلقة حاليًا.`,
+          footerBadge: "الطلبات مغلقة حاليًا",
+          footerFulfillmentLinkLabel: "حالة الطلبات",
+        }
+      : {
+          heroText: `${storeDescEn} Ordering is currently closed.`,
+          perks: [
+            { key: "city", label: `Chocolana — ${cityEn}`, icon: "⌖" },
+            { key: "craft", label: "Chocolates & gifts", icon: "◆" },
+            { key: "closed", label: "Ordering is currently closed", icon: "◈" },
+          ],
+          footerSummary: `${storeDescEn} Ordering is currently closed.`,
+          footerBadge: "Ordering currently closed",
+          footerFulfillmentLinkLabel: "Order status",
+        };
+  }
+
+  if (deliveryActive && pickupActive) {
+    return lang === "ar"
+      ? {
+          heroText: `اختار اللي بتحبه من تشكيلة شيكولانا، واطلبه داخل ${cityAr} أو استلمه من المحل.`,
+          perks: [
+            { key: "delivery", label: `توصيل داخل ${cityAr}`, icon: "⌖" },
+            { key: "pickup", label: "استلام من المحل", icon: "◇" },
+            { key: "cod", label: "الدفع عند الاستلام", icon: "◈" },
+          ],
+          footerSummary: `${storeDescAr} متاح التوصيل داخل ${cityAr} أو الاستلام من المحل والدفع عند الاستلام.`,
+          footerBadge: `توصيل داخل ${cityAr} • استلام من المحل • الدفع عند الاستلام`,
+          footerFulfillmentLinkLabel: "التوصيل والاستلام",
+        }
+      : {
+          heroText: `Discover your favourites at Chocolana. Order for delivery in ${cityEn} or collect in store.`,
+          perks: [
+            { key: "delivery", label: `Delivery in ${cityEn}`, icon: "⌖" },
+            { key: "pickup", label: "Store pickup", icon: "◇" },
+            { key: "cod", label: "Cash on delivery", icon: "◈" },
+          ],
+          footerSummary: `${storeDescEn} Available for delivery in ${cityEn} or store pickup with cash on delivery.`,
+          footerBadge: `Delivery in ${cityEn} • Store pickup • Cash on delivery`,
+          footerFulfillmentLinkLabel: "Delivery & Pickup",
+        };
+  }
+
+  if (pickupActive) {
+    return lang === "ar"
+      ? {
+          heroText: `اختار اللي بتحبه من تشكيلة شيكولانا، واطلبه للاستلام من المحل.`,
+          perks: [
+            { key: "pickup", label: "استلام من المحل", icon: "◇" },
+            { key: "cod", label: "الدفع عند الاستلام", icon: "◈" },
+            { key: "city", label: `شيكولانا — ${cityAr}`, icon: "⌖" },
+          ],
+          footerSummary: `${storeDescAr} متاح حاليًا للاستلام من المحل والدفع عند الاستلام.`,
+          footerBadge: "استلام من المحل • الدفع عند الاستلام",
+          footerFulfillmentLinkLabel: "الاستلام والدفع",
+        }
+      : {
+          heroText: `Discover your favourites at Chocolana and order for store pickup.`,
+          perks: [
+            { key: "pickup", label: "Store pickup", icon: "◇" },
+            { key: "cod", label: "Cash on delivery", icon: "◈" },
+            { key: "city", label: `Chocolana — ${cityEn}`, icon: "⌖" },
+          ],
+          footerSummary: `${storeDescEn} Currently available for store pickup with cash on delivery.`,
+          footerBadge: "Store pickup • Cash on delivery",
+          footerFulfillmentLinkLabel: "Pickup & Payment",
+        };
+  }
+
+  if (deliveryActive) {
+    return lang === "ar"
+      ? {
+          heroText: `اختار اللي بتحبه من تشكيلة شيكولانا، واطلبه للتوصيل داخل ${cityAr}.`,
+          perks: [
+            { key: "delivery", label: `توصيل داخل ${cityAr}`, icon: "⌖" },
+            { key: "cod", label: "الدفع عند الاستلام", icon: "◈" },
+            { key: "craft", label: "شوكولاتة وهدايا", icon: "◆" },
+          ],
+          footerSummary: `${storeDescAr} متاح للتوصيل داخل ${cityAr} والدفع عند الاستلام.`,
+          footerBadge: `توصيل داخل ${cityAr} • الدفع عند الاستلام`,
+          footerFulfillmentLinkLabel: "التوصيل والدفع",
+        }
+      : {
+          heroText: `Discover your favourites at Chocolana and order for delivery in ${cityEn}.`,
+          perks: [
+            { key: "delivery", label: `Delivery in ${cityEn}`, icon: "⌖" },
+            { key: "cod", label: "Cash on delivery", icon: "◈" },
+            { key: "craft", label: "Chocolates & gifts", icon: "◆" },
+          ],
+          footerSummary: `${storeDescEn} Available for delivery in ${cityEn} with cash on delivery.`,
+          footerBadge: `Delivery in ${cityEn} • Cash on delivery`,
+          footerFulfillmentLinkLabel: "Delivery & Payment",
+        };
+  }
+
+  return lang === "ar"
+    ? {
+        heroText: `${storeDescAr} طرق الاستلام والتوصيل غير متاحة حاليًا.`,
+        perks: [
+          { key: "city", label: `شيكولانا — ${cityAr}`, icon: "⌖" },
+          { key: "craft", label: "شوكولاتة وهدايا", icon: "◆" },
+          { key: "unavailable", label: "طرق الاستلام غير متاحة حاليًا", icon: "◈" },
+        ],
+        footerSummary: `${storeDescAr} طرق الاستلام والتوصيل غير متاحة حاليًا.`,
+        footerBadge: "طرق الاستلام غير متاحة حاليًا",
+        footerFulfillmentLinkLabel: "معلومات الطلب",
+      }
+    : {
+        heroText: `${storeDescEn} Delivery and pickup are currently unavailable.`,
+        perks: [
+          { key: "city", label: `Chocolana — ${cityEn}`, icon: "⌖" },
+          { key: "craft", label: "Chocolates & gifts", icon: "◆" },
+          { key: "unavailable", label: "Fulfillment currently unavailable", icon: "◈" },
+        ],
+        footerSummary: `${storeDescEn} Delivery and pickup are currently unavailable.`,
+        footerBadge: "Fulfillment currently unavailable",
+        footerFulfillmentLinkLabel: "Order info",
+      };
+}

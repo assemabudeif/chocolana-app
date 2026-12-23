@@ -1,0 +1,242 @@
+.footer {
+  background: var(--ink, #3e1f16);
+  color: #fff6f7;
+  border-top: 3px solid var(--accent, #b8355e);
+  padding: 40px 0 24px;
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.footer :focus-visible {
+  outline: 3px solid #f7c0d0;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.container {
+  width: min(1180px, 100%);
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) repeat(2, minmax(0, 0.85fr)) minmax(0, 1.25fr);
+  gap: 28px 24px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid rgba(252, 232, 237, 0.16);
+  text-align: start;
+}
+
+.brandCol {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  justify-items: start;
+}
+
+.brandLockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.brandLockup img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.brandLockup strong,
+.brandLockup small {
+  display: block;
+}
+
+.brandLockup strong {
+  font: 700 1.25rem var(--display-font, Georgia, serif);
+  line-height: 1.2;
+}
+
+.brandLockup small {
+  font-size: 0.78rem;
+  color: #f3d9df;
+}
+
+.summary {
+  margin: 0;
+  color: #f3d9df;
+  max-width: 38ch;
+  font-size: 0.9rem;
+}
+
+.serviceBadge {
+  margin: 0;
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 246, 247, 0.1);
+  border: 1px solid rgba(252, 232, 237, 0.2);
+  color: #fff6f7;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.navCol {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.colHeading {
+  margin: 0;
+  font-family: var(--display-font, Georgia, serif);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #fff6f7;
+}
+
+.linkList,
+.socialList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.linkList a,
+.inlineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 0;
+  color: #f3d9df;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: start;
+}
+
+.linkList a:hover,
+.inlineBtn:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 246, 247, 0.16);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.socialPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(255, 246, 247, 0.12);
+  border: 1px solid rgba(252, 232, 237, 0.24);
+  color: #fff6f7;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.socialPill:hover {
+  background: var(--accent, #b8355e);
+  border-color: var(--accent, #b8355e);
+  color: #fff;
+}
+
+.socialPill svg {
+  flex-shrink: 0;
+}
+
+.extArrow {
+  flex-shrink: 0;
+  font-size: 0.88em;
+  opacity: 0.85;
+}
+
+.officialNote {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: #e6c6ce;
+}
+
+.bottomBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-top: 18px;
+  font-size: 0.85rem;
+  color: #e6c6ce;
+}
+
+.credit {
+  margin: 0;
+}
+
+.credit a {
+  color: #fff6f7;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.credit a:hover {
+  color: #f7c0d0;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .footer {
+    padding: 32px 0 22px;
+  }
+
+  .container {
+    padding-inline: 14px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .socialPill {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bottomBar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
