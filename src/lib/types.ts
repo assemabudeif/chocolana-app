@@ -21,6 +21,7 @@ export interface CreateOrderInput {
   paymentMethod: "cod";
   customer: { name: string; phone: string };
   address?: { city: string; area: string; street: string; notes?: string };
+  addressId?: string;
 }
 export interface OrderLine {
   productId: string; sku: string; nameAr: string; nameEn: string;

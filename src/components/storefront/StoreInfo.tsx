@@ -1,4 +1,4 @@
-import { resolveFulfillmentCopy, type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import { resolveFaqFulfillmentAnswer, type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
 import styles from "./StoreInfo.module.css";
 
 const info = {
@@ -36,24 +36,27 @@ export function CatalogDemoNotice({lang}:{lang:"ar"|"en"}) {
   return <p className={styles.notice} role="note">{info[lang].demoNotice}</p>;
 }
 
-export default function StoreInfo({lang,status,settings}:{
-  lang:"ar"|"en"; status:FulfillmentCopyStatus; settings?:StoreFulfillmentSettings|null;
+export default function StoreInfo({lang,status,settings,faqOnly=false}:{
+  lang:"ar"|"en"; status:FulfillmentCopyStatus; settings?:StoreFulfillmentSettings|null; faqOnly?:boolean;
 }) {
   const t=info[lang];
-  const available=resolveFulfillmentCopy(lang,status,settings);
+  const fulfillmentAnswer=resolveFaqFulfillmentAnswer(lang,status,settings);
   return (
     <div className={styles.sections} lang={lang}>
-      <section id="about" className={styles.about} aria-labelledby="store-about-heading">
+      {!faqOnly && <section id="about" className={styles.about} aria-labelledby="store-about-heading">
         <p className={styles.eyebrow}>{t.brand}</p>
         <h2 id="store-about-heading">{t.heading}</h2>
         <p>{t.description}</p>
-      </section>
+      </section>}
       <section id="faq" className={styles.faq} aria-labelledby="store-faq-heading">
-        <h2 id="store-faq-heading">{t.faq}</h2>
+        {faqOnly ? <h1 id="store-faq-heading">{t.faq}</h1> : <h2 id="store-faq-heading">{t.faq}</h2>}
         <p>{t.subtitle}</p>
         <div className={styles.grid}>
-          {[...t.questions,{question:t.fulfillment,answer:available.footerSummary}].map(({question,answer})=>(
+          {[...t.questions, { question: t.fulfillment, answer: fulfillmentAnswer }].map(({ question, answer }, index) => (
             <article className={styles.answer} key={question}>
+              <span className={styles.qIndex} aria-hidden="true">
+                {lang === "ar" ? ["٠١", "٠٢", "٠٣", "٠٤"][index] : `0${index + 1}`}
+              </span>
               <h3>{question}</h3>
               <p>{answer}</p>
             </article>

@@ -20,6 +20,7 @@ export interface FulfillmentCopy {
   footerSummary: string;
   footerBadge: string;
   footerFulfillmentLinkLabel: string;
+  faqFulfillmentAnswer: string;
 }
 
 const DEFAULT_CITY_AR = "ملوي";
@@ -103,6 +104,7 @@ export function resolveFulfillmentCopy(
           footerSummary: storeDescAr,
           footerBadge: `شيكولانا — ${cityAr}`,
           footerFulfillmentLinkLabel: "معلومات الطلب",
+          faqFulfillmentAnswer: "خيارات الطلب والاستلام بتظهر هنا حسب حالة المتجر الحالية.",
         }
       : {
           heroText: `Explore Chocolana in ${areaEn} — chocolate, snacks, sweets, coffee, and gifts.`,
@@ -114,6 +116,7 @@ export function resolveFulfillmentCopy(
           footerSummary: storeDescEn,
           footerBadge: `Chocolana — ${cityEn}`,
           footerFulfillmentLinkLabel: "Order info",
+          faqFulfillmentAnswer: "Order and pickup options are shown here based on current store status.",
         };
   }
 
@@ -136,6 +139,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescAr} الطلبات مغلقة حاليًا.`,
           footerBadge: "الطلبات مغلقة حاليًا",
           footerFulfillmentLinkLabel: "حالة الطلبات",
+          faqFulfillmentAnswer: "الطلبات أونلاين مغلقة حاليًا، وبتتفتح حسب تحديثات المتجر.",
         }
       : {
           heroText: `${storeDescEn} Ordering is currently closed.`,
@@ -147,6 +151,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescEn} Ordering is currently closed.`,
           footerBadge: "Ordering currently closed",
           footerFulfillmentLinkLabel: "Order status",
+          faqFulfillmentAnswer: "Online ordering is currently closed and opens based on store availability.",
         };
   }
 
@@ -162,6 +167,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescAr} متاح التوصيل داخل ${cityAr} أو الاستلام من المحل والدفع عند الاستلام.`,
           footerBadge: `توصيل داخل ${cityAr} • استلام من المحل • الدفع عند الاستلام`,
           footerFulfillmentLinkLabel: "التوصيل والاستلام",
+          faqFulfillmentAnswer: `متاح حاليًا التوصيل داخل ${cityAr} أو الاستلام من المحل، مع الدفع عند الاستلام.`,
         }
       : {
           heroText: `Discover your favourites at Chocolana. Order for delivery in ${cityEn} or collect in store.`,
@@ -173,6 +179,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescEn} Available for delivery in ${cityEn} or store pickup with cash on delivery.`,
           footerBadge: `Delivery in ${cityEn} • Store pickup • Cash on delivery`,
           footerFulfillmentLinkLabel: "Delivery & Pickup",
+          faqFulfillmentAnswer: `Both delivery in ${cityEn} and store pickup are currently available with cash on delivery.`,
         };
   }
 
@@ -188,6 +195,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescAr} متاح حاليًا للاستلام من المحل والدفع عند الاستلام.`,
           footerBadge: "استلام من المحل • الدفع عند الاستلام",
           footerFulfillmentLinkLabel: "الاستلام والدفع",
+          faqFulfillmentAnswer: "الاستلام متاح حاليًا من المحل مع الدفع عند الاستلام.",
         }
       : {
           heroText: `Discover your favourites at Chocolana and order for store pickup.`,
@@ -199,6 +207,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescEn} Currently available for store pickup with cash on delivery.`,
           footerBadge: "Store pickup • Cash on delivery",
           footerFulfillmentLinkLabel: "Pickup & Payment",
+          faqFulfillmentAnswer: "Store pickup is currently available with cash on delivery.",
         };
   }
 
@@ -214,6 +223,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescAr} متاح للتوصيل داخل ${cityAr} والدفع عند الاستلام.`,
           footerBadge: `توصيل داخل ${cityAr} • الدفع عند الاستلام`,
           footerFulfillmentLinkLabel: "التوصيل والدفع",
+          faqFulfillmentAnswer: `التوصيل متاح حاليًا داخل ${cityAr} مع الدفع عند الاستلام.`,
         }
       : {
           heroText: `Discover your favourites at Chocolana and order for delivery in ${cityEn}.`,
@@ -225,6 +235,7 @@ export function resolveFulfillmentCopy(
           footerSummary: `${storeDescEn} Available for delivery in ${cityEn} with cash on delivery.`,
           footerBadge: `Delivery in ${cityEn} • Cash on delivery`,
           footerFulfillmentLinkLabel: "Delivery & Payment",
+          faqFulfillmentAnswer: `Delivery in ${cityEn} is currently available with cash on delivery.`,
         };
   }
 
@@ -239,6 +250,7 @@ export function resolveFulfillmentCopy(
         footerSummary: `${storeDescAr} طرق الاستلام والتوصيل غير متاحة حاليًا.`,
         footerBadge: "طرق الاستلام غير متاحة حاليًا",
         footerFulfillmentLinkLabel: "معلومات الطلب",
+        faqFulfillmentAnswer: "طرق الاستلام والتوصيل غير متاحة حاليًا.",
       }
     : {
         heroText: `${storeDescEn} Delivery and pickup are currently unavailable.`,
@@ -250,5 +262,20 @@ export function resolveFulfillmentCopy(
         footerSummary: `${storeDescEn} Delivery and pickup are currently unavailable.`,
         footerBadge: "Fulfillment currently unavailable",
         footerFulfillmentLinkLabel: "Order info",
+        faqFulfillmentAnswer: "Delivery and pickup options are currently unavailable.",
       };
+}
+
+/**
+ * FAQ answer for "how do I receive my order?". Kept separate from
+ * footerSummary: while settings are loading/errored the footer shows the
+ * neutral store description, which must never be served as the FAQ answer
+ * in server-rendered HTML.
+ */
+export function resolveFaqFulfillmentAnswer(
+  lang: "ar" | "en",
+  status: FulfillmentCopyStatus,
+  settings?: StoreFulfillmentSettings | null,
+): string {
+  return resolveFulfillmentCopy(lang, status, settings).faqFulfillmentAnswer;
 }

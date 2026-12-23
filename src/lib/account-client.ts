@@ -4,6 +4,7 @@ import {
   updatePassword,
   type User,
 } from "firebase/auth";
+import type { Fulfillment, OrderLine, OrderStatus } from "./types";
 export { formatCountForLang } from "./format";
 
 export interface CustomerProfile {
@@ -335,6 +336,88 @@ export async function updateAddress(
 
 export async function removeAddress(user: User, id: string): Promise<DeleteAddressResponse> {
   return accountApi<DeleteAddressResponse>(user, `addresses/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export interface CustomerOrderSummary {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus | string;
+  fulfillment: Fulfillment | string;
+  paymentMethod: "cod" | string;
+  itemCount: number;
+  subtotalPiasters: number;
+  deliveryFeePiasters: number;
+  totalPiasters: number;
+  currency: "EGP" | string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerOrderDetail extends CustomerOrderSummary {
+  items: OrderLine[];
+  address: { city: string; area: string; street: string; notes?: string } | null;
+}
+
+export interface FavoriteRecord {
+  productId: string;
+  addedAt: string;
+  available: boolean;
+}
+
+export interface FavoritesListResponse {
+  favorites: FavoriteRecord[];
+  limit: number;
+}
+
+export interface MergeFavoritesResponse extends FavoritesListResponse {
+  added: number;
+  skipped: number;
+}
+
+export async function fetchAccountOrders(
+  user: User,
+  options: { limit?: number; cursor?: string | null } = {},
+): Promise<{ orders: CustomerOrderSummary[]; nextCursor: string | null }> {
+  const params = new URLSearchParams();
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.cursor) params.set("cursor", options.cursor);
+  const qs = params.toString();
+  return accountApi<{ orders: CustomerOrderSummary[]; nextCursor: string | null }>(
+    user,
+    `orders${qs ? `?${qs}` : ""}`,
+  );
+}
+
+export async function fetchAccountOrderDetail(user: User, orderId: string): Promise<CustomerOrderDetail> {
+  const data = await accountApi<{ order: CustomerOrderDetail }>(user, `orders/${encodeURIComponent(orderId)}`);
+  return data.order;
+}
+
+export async function fetchAccountFavorites(user: User): Promise<FavoritesListResponse> {
+  return accountApi<FavoritesListResponse>(user, "favorites");
+}
+
+export async function putAccountFavorite(
+  user: User,
+  productId: string,
+): Promise<{ favorite: FavoriteRecord; created: boolean }> {
+  return accountApi<{ favorite: FavoriteRecord; created: boolean }>(
+    user,
+    `favorites/${encodeURIComponent(productId)}`,
+    { method: "PUT" },
+  );
+}
+
+export async function deleteAccountFavorite(user: User, productId: string): Promise<{ deleted: boolean }> {
+  return accountApi<{ deleted: boolean }>(user, `favorites/${encodeURIComponent(productId)}`, { method: "DELETE" });
+}
+
+export async function mergeAccountFavorites(user: User, productIds: string[]): Promise<MergeFavoritesResponse> {
+  const unique = Array.from(new Set(productIds.filter((id) => typeof id === "string" && id.trim().length > 0))).slice(0, 100);
+  return accountApi<MergeFavoritesResponse>(user, "favorites/merge", {
+    method: "POST",
+    body: { productIds: unique },
+  });
 }
 
 export async function fetchDeletionRequest(user: User): Promise<DeletionRequest | null> {

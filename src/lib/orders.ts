@@ -12,9 +12,21 @@ function orderNumber(clientRequestId: string): string {
   return `CH-${ymd}-${clientRequestId.replace(/-/g, "").toUpperCase()}`;
 }
 
+/**
+ * Mock/demo-only catalog entries (tagged `mock` or `mock-only`) are display
+ * fixtures, never sellable: a direct POST must not order them. Synthetic
+ * emulator products (`seed-test-*`, tagged `test`) stay orderable for tests.
+ */
+export function isMockTaggedProduct(tags: unknown): boolean {
+  return Array.isArray(tags) && tags.some(
+    (tag) => typeof tag === "string" && ["mock", "mock-only"].includes(tag.trim().toLowerCase()),
+  );
+}
+
 export interface CreatedOrder {
   orderId: string; orderNumber: string; status: OrderStatus;
   subtotalPiasters: number; deliveryFeePiasters: number; totalPiasters: number; replayed: boolean;
+  customerLinked: boolean;
 }
 
 /**
@@ -22,7 +34,8 @@ export interface CreatedOrder {
  * stock verification + decrement, and order write happen in one transaction.
  * Replaying the same clientRequestId returns the original order untouched.
  */
-export async function createOrder(input: CreateOrderInput, trustedIp?: string): Promise<CreatedOrder> {
+export async function createOrder(input: CreateOrderInput, trustedIp?: string, customerUid?: string | null): Promise<CreatedOrder> {
+  if (input.addressId && !customerUid) throw new ApiError(401, "UNAUTHORIZED", "Sign in to use a saved address");
   const firestore = db();
   const idemRef = firestore.collection("idempotencyKeys").doc(input.clientRequestId);
   const orderRef = firestore.collection("orders").doc();
@@ -32,7 +45,7 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string): 
   const productRefs = input.items.map((i) => firestore.collection("products").doc(i.productId));
 
   return firestore.runTransaction(async (tx) => {
-    const payloadHash = createHash("sha256").update(canonicalOrderPayload(input)).digest("hex");
+    const payloadHash = createHash("sha256").update(canonicalOrderPayload(input, customerUid)).digest("hex");
     const idem = await tx.get(idemRef);
     if (idem.exists) {
       if (idem.data()!.receiptTokenHash !== digest(input.receiptToken) || idem.data()!.payloadHash !== payloadHash) {
@@ -44,7 +57,21 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string): 
         orderId: existing.id, orderNumber: o.orderNumber, status: o.status,
         subtotalPiasters: o.subtotalPiasters, deliveryFeePiasters: o.deliveryFeePiasters,
         totalPiasters: o.totalPiasters, replayed: true,
+        customerLinked: typeof o.customerUid === "string" && o.customerUid.length > 0,
       };
+    }
+    let effectiveAddress = input.address;
+    if (input.addressId) {
+      const saved = await tx.get(firestore.collection("users").doc(customerUid!).collection("addresses").doc(input.addressId));
+      if (!saved.exists) throw new ApiError(404, "ADDRESS_NOT_FOUND", "Address not found");
+      const a = saved.data()!;
+      effectiveAddress = {
+        city: typeof a.city === "string" && a.city ? a.city : "Mallawi",
+        area: typeof a.area === "string" ? a.area : "",
+        street: typeof a.street === "string" ? a.street : "",
+        ...(typeof a.notes === "string" && a.notes ? { notes: a.notes } : {}),
+      };
+      if (!effectiveAddress.area || !effectiveAddress.street) throw new ApiError(404, "ADDRESS_NOT_FOUND", "Address not found");
     }
     const settingsSnap = await tx.get(settingsRef);
     const settings = settingsSnap.data() ?? {};
@@ -52,7 +79,7 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string): 
     let deliveryFeePiasters = 0;
     if (input.fulfillment === "delivery") {
       // Delivery is Mallawi-only (business rule), enforced server-side.
-      if (!input.address || !isDeliveryCity(input.address.city)) {
+      if (!effectiveAddress || !isDeliveryCity(effectiveAddress.city)) {
         throw new ApiError(400, "DELIVERY_CITY_NOT_SUPPORTED", "Delivery is available inside Mallawi only");
       }
       if (!Number.isSafeInteger(settings.deliveryFeePiasters) || settings.deliveryFeePiasters < 0) {
@@ -80,6 +107,9 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string): 
         throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Product ${item.productId} is unavailable`);
       }
       const p = snap.data()!;
+      if (isMockTaggedProduct(p.tags)) {
+        throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Product ${item.productId} is unavailable`);
+      }
       if(typeof p.categoryId!=="string" || (await tx.get(firestore.collection("categories").doc(p.categoryId))).data()?.active!==true) throw new ApiError(409,"PRODUCT_UNAVAILABLE", "Product category is unavailable");
       if (!Number.isSafeInteger(p.stock) || p.stock < item.qty) {
         throw new ApiError(409, "INSUFFICIENT_STOCK", `Insufficient stock for ${p.sku ?? item.productId}`);
@@ -101,12 +131,13 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string): 
     tx.set(orderRef, {
       orderNumber: number, clientRequestId: input.clientRequestId, items: lines,
       ...totals, currency: "EGP", fulfillment: input.fulfillment, paymentMethod: input.paymentMethod,
-      customer: input.customer, address: input.address ?? null,
+      customer: input.customer, address: effectiveAddress ?? null,
+      customerUid: customerUid ?? null,
       status: "pending", stockRestored: false, createdAt: now, updatedAt: now,
     });
     tx.set(idemRef, { orderId: orderRef.id, payloadHash, receiptTokenHash:digest(input.receiptToken), createdAt: now });
     rates.forEach(({ref,start,count})=>tx.set(ref,{windowStart:start,count:count+1,updatedAt:now}));
-    return { orderId: orderRef.id, orderNumber: number, status: "pending" as OrderStatus, ...totals, replayed: false };
+    return { orderId: orderRef.id, orderNumber: number, status: "pending" as OrderStatus, ...totals, replayed: false, customerLinked: Boolean(customerUid) };
   });
 }
 

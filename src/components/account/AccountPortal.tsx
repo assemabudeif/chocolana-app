@@ -47,6 +47,7 @@ import {
   type DeletionRequestResponse,
 } from "@/lib/account-client";
 import SiteFooter from "@/components/shared/SiteFooter";
+import SiteHeader from "@/components/shared/SiteHeader";
 import {
   resolveAccountFulfillmentCopy,
   type FulfillmentCopyStatus,
@@ -113,8 +114,8 @@ const copy = {
     retry: "جرّب تاني",
     verifiedBadge: "إيميلك اتأكد ✅",
     unverifiedBadge: "أكّد إيميلك",
-    verifyPromptPrefix: "بعتنالك لينك على ",
-    verifyPromptSuffix: ". افتحه وارجع هنا.",
+    verifyPromptPrefix: "أكّد البريد الإلكتروني ",
+    verifyPromptSuffix: ". لو لم يصلك رابط التأكيد، اطلب إرساله مرة أخرى.",
     resendVerify: "ابعته تاني",
     refreshVerify: "أكّدت الإيميل — حدّث",
     verifyResent: "بعتناه تاني.",
@@ -238,8 +239,8 @@ const copy = {
     retry: "Try again",
     verifiedBadge: "Your email is confirmed",
     unverifiedBadge: "Confirm your email",
-    verifyPromptPrefix: "We sent a link to ",
-    verifyPromptSuffix: ". Open it and come back here.",
+    verifyPromptPrefix: "Confirm your email address ",
+    verifyPromptSuffix: ". If you did not receive a verification link, request another one.",
     resendVerify: "Send it again",
     refreshVerify: "I've confirmed — refresh",
     verifyResent: "Sent again.",
@@ -592,7 +593,15 @@ export default function AccountPortal() {
       const cred = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
       const registeredUid = cred.user.uid;
       await updateProfile(cred.user, { displayName: authName.trim() }).catch(() => undefined);
-      await sendEmailVerification(cred.user).catch(() => undefined);
+      try {
+        await sendEmailVerification(cred.user);
+      } catch {
+        if (clientAuth().currentUser?.uid === registeredUid) {
+          setVerifyNotice({ kind: "error", text: lang === "ar"
+            ? "الحساب اتعمل، لكن تعذر إرسال رابط التأكيد. جرّب إرساله مرة أخرى."
+            : "Your account was created, but the verification link could not be sent. Try sending it again." });
+        }
+      }
       const epochAtSync = authEpoch.current;
       const writeRev = ++profileRevision.current;
       profileWriteUid.current = registeredUid;
@@ -906,37 +915,13 @@ export default function AccountPortal() {
 
   return (
     <div className={styles.page} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <header className={styles.header}>
-        <div className={`${styles.container} ${styles.nav}`}>
-          <Link href="/" className={styles.brand}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/logo.jpg" alt="" />
-            <span>
-              <strong>{t.brand}</strong>
-              <small>{t.tagline}</small>
-            </span>
-          </Link>
-          <nav className={styles.links} aria-label={t.account}>
-            <Link href="/">{t.home}</Link>
-            <Link href="/#catalog">{t.shop}</Link>
-            <Link href="/account" aria-current="page">
-              {t.account}
-            </Link>
-          </nav>
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={() => setLang(lang === "ar" ? "en" : "ar")}
-            >
-              {t.language}
-            </button>
-            <Link href="/#catalog" className={styles.primary}>
-              {t.backToShop}
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader
+        lang={lang}
+        currentRoute="account"
+        settingsStatus={storeSettingsStatus}
+        settings={storeSettings}
+        onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
+      />
 
       <main className={`${styles.container} ${styles.main}`}>
         <section className={styles.heroStrip}>

@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/site-seo";
 
-// One canonical public URL today, with an in-page language switch.
-// No demo products, customer pages, admin pages, fragments or fake alternate URLs.
+// Public factual information is indexable. Demo/catalog and private routes
+// remain excluded until the real catalog is approved.
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: siteUrl + "/" }];
+  return ["/", "/about", "/contact", "/faq"].map((path) => ({ url: siteUrl + path }));
 }

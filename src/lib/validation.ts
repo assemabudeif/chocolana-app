@@ -44,7 +44,14 @@ export function parseCreateOrder(body: unknown): CreateOrderInput {
   const customer = { name: str(body.customer.name, "customer.name", 120), phone: str(body.customer.phone, "customer.phone", 24) };
   if (!PHONE_RE.test(customer.phone)) throw badRequest("Invalid customer.phone");
   let address: CreateOrderInput["address"];
-  if (body.fulfillment === "delivery") {
+  let addressId: string | undefined;
+  if (body.addressId !== undefined) {
+    addressId = str(body.addressId, "addressId", 128);
+    if (addressId.includes("/")) throw badRequest("Invalid addressId");
+    if (body.address !== undefined) throw badRequest("address and addressId are mutually exclusive");
+    if (body.fulfillment !== "delivery") throw badRequest("addressId is only valid for delivery");
+  }
+  if (body.fulfillment === "delivery" && !addressId) {
     if (!isRecord(body.address)) throw badRequest("address is required for delivery");
     address = {
       city: str(body.address.city, "address.city", 120),
@@ -54,7 +61,7 @@ export function parseCreateOrder(body: unknown): CreateOrderInput {
     };
   }
   // Client-sent prices are ignored; expectedTotalPiasters is only an acknowledgement precondition.
-  return { clientRequestId, receiptToken, expectedTotalPiasters, items, fulfillment: body.fulfillment, paymentMethod: "cod", customer, ...(address ? { address } : {}) };
+  return { clientRequestId, receiptToken, expectedTotalPiasters, items, fulfillment: body.fulfillment, paymentMethod: "cod", customer, ...(address ? { address } : {}), ...(addressId ? { addressId } : {}) };
 }
 
 export function computeTotals(lines: { unitPricePiasters: number; qty: number }[], deliveryFeePiasters: number) {
@@ -150,7 +157,7 @@ export function isDeliveryCity(city: string): boolean {
   const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
   return DELIVERY_CITY_ALIASES.map(norm).includes(norm(city));
 }
-export function canonicalOrderPayload(input: CreateOrderInput): string {
+export function canonicalOrderPayload(input: CreateOrderInput, customerUid?: string | null): string {
   return JSON.stringify({
     expectedTotalPiasters: input.expectedTotalPiasters,
     items: [...input.items].sort((a, b) => a.productId.localeCompare(b.productId)),
@@ -158,5 +165,11 @@ export function canonicalOrderPayload(input: CreateOrderInput): string {
     paymentMethod: input.paymentMethod,
     customer: input.customer,
     address: input.address ?? null,
+    // Only present when used, so pre-R2 guest attempts keep their legacy hash.
+    ...(input.addressId ? { addressId: input.addressId } : {}),
+    // Account orders are namespaced by UID: replaying a clientRequestId across
+    // guest/account or account/account changes the hash and is rejected.
+    // Guest orders keep the legacy payload so in-flight attempts still replay.
+    ...(customerUid ? { customerUid } : {}),
   });
 }

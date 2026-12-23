@@ -95,7 +95,7 @@ export default function SiteFooter({
           <div className={styles.brandCol}>
             <Link href="/" className={styles.brandLockup}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/img/logo.jpg" alt="" />
+              <img src="/img/logo-official.webp" alt="" />
               <span>
                 <strong>{t.brand}</strong>
                 <small>{t.tagline}</small>

@@ -19,6 +19,12 @@ export async function requireCustomer(req: Request): Promise<CustomerIdentity> {
     return {uid:decoded.uid,email:decoded.email,emailVerified:decoded.email_verified===true,displayName:typeof decoded.name==='string'?decoded.name.trim().slice(0,80):''};
   } catch { throw new ApiError(401,'UNAUTHORIZED','Invalid or expired token'); }
 }
+export async function optionalCustomer(req: Request): Promise<CustomerIdentity | null> {
+  // Only a genuinely absent header means guest. A present-but-empty (or
+  // malformed) Authorization header must fail as 401, never downgrade to guest.
+  if (!req.headers.has('authorization')) return null;
+  return requireCustomer(req);
+}
 function userRef(id:CustomerIdentity) { return db().collection('users').doc(id.uid); }
 function init(identity:CustomerIdentity,now:Timestamp) {return {displayName:identity.displayName,phone:null,createdAt:now,updatedAt:now};}
 function publicProfile(i:CustomerIdentity,d:DocumentData):CustomerProfile {

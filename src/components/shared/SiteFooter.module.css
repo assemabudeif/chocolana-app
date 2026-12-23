@@ -1,8 +1,8 @@
 .footer {
-  background: var(--ink, #3e1f16);
-  color: #fff6f7;
-  border-top: 3px solid var(--accent, #b8355e);
-  padding: 40px 0 24px;
+  background: var(--ink, #2d140d);
+  color: #fff9f5;
+  border-top: 3px solid var(--gold-hairline, #cfa27e);
+  padding: 48px 0 26px;
   font-size: 0.94rem;
   line-height: 1.65;
 }
@@ -14,7 +14,7 @@
 }
 
 .container {
-  width: min(1180px, 100%);
+  width: min(1220px, 100%);
   margin-inline: auto;
   padding-inline: 24px;
 }
@@ -44,11 +44,12 @@
 }
 
 .brandLockup img {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
   object-fit: contain;
-  background: #fff;
+  background: #f5cbd6;
+  border: 1px solid rgba(252, 232, 238, 0.25);
   flex-shrink: 0;
 }
 

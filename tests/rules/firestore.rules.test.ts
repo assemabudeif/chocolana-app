@@ -21,6 +21,7 @@ beforeAll(async () => {
     await setDoc(doc(db, "users/user1"), { displayName: "Customer" });
     await setDoc(doc(db, "users/user1/addresses/address1"), { street: "Private" });
     await setDoc(doc(db, "users/user1/deletionRequests/current"), { status: "pending" });
+    await setDoc(doc(db, "users/user1/favorites/product1"), { productId: "product1" });
   });
 });
 afterAll(async () => { await env?.cleanup(); });
@@ -58,7 +59,7 @@ describe("firestore.rules", () => {
     const clients = [env.unauthenticatedContext(), env.authenticatedContext("user1"), env.authenticatedContext("user2"), env.authenticatedContext("admin1")];
     for (const ctx of clients) {
       const db = ctx.firestore();
-      for (const path of ["users/user1", "users/user1/addresses/address1", "users/user1/deletionRequests/current"]) {
+      for (const path of ["users/user1", "users/user1/addresses/address1", "users/user1/deletionRequests/current", "users/user1/favorites/product1"]) {
         await assertFails(getDoc(doc(db, path)));
         await assertFails(setDoc(doc(db, path), { role: "admin" }));
       }

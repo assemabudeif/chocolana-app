@@ -3,8 +3,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import SiteFooter from "@/components/shared/SiteFooter";
+import SiteHeader from "@/components/shared/SiteHeader";
 import { formatCountForLang } from "@/lib/format";
 import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
+import {
+  applyCartDelta,
+  clearStoredOrderAttempt,
+  isMockOnlyProduct,
+  localizeOrderStatus,
+  ORDER_ATTEMPT_STORAGE_KEY,
+  readStoredOrderAttempt,
+  writeStoredOrderAttempt,
+} from "@/lib/store-client-state";
 import { resolveAccountFulfillmentCopy, resolveFulfillmentCopy } from "@/lib/store-fulfillment";
 
 // Vitest's default esbuild transform uses classic JSX runtime while Next.js uses automatic.
@@ -26,9 +36,17 @@ describe("resolveFulfillmentCopy", () => {
       const en = resolveFulfillmentCopy("en", status, null);
       expect(ar.heroText).not.toContain("توصيل");
       expect(ar.heroText).not.toContain("استلمه");
+      expect(ar.faqFulfillmentAnswer).toBe(
+        "خيارات الطلب والاستلام بتظهر هنا حسب حالة المتجر الحالية.",
+      );
+      expect(ar.faqFulfillmentAnswer).not.toContain("أطلب إزاي");
       expect(en.heroText).not.toContain("delivery");
       expect(en.heroText).not.toContain("collect");
+      expect(en.faqFulfillmentAnswer).toBe(
+        "Order and pickup options are shown here based on current store status.",
+      );
       expect(ar.footerSummary).not.toContain("استلام من المحل");
+      expect(ar.faqFulfillmentAnswer).not.toContain("ملوي");
     }
   });
 
@@ -45,11 +63,14 @@ describe("resolveFulfillmentCopy", () => {
 
     expect(ar.heroText).toContain("للاستلام من المحل");
     expect(ar.heroText).not.toContain("توصيل");
+    expect(ar.faqFulfillmentAnswer).toContain("من المحل مع الدفع عند الاستلام");
+    expect(ar.faqFulfillmentAnswer).not.toContain("توصيل داخل");
     expect(ar.perks.map((p) => p.key)).toEqual(["pickup", "cod", "city"]);
     expect(ar.footerBadge).toBe("استلام من المحل • الدفع عند الاستلام");
 
     expect(en.heroText).toContain("store pickup");
     expect(en.heroText).not.toContain("delivery");
+    expect(en.faqFulfillmentAnswer).toContain("Store pickup");
     expect(en.footerBadge).toBe("Store pickup • Cash on delivery");
   });
 
@@ -65,8 +86,10 @@ describe("resolveFulfillmentCopy", () => {
     const en = resolveFulfillmentCopy("en", "ready", settings);
 
     expect(ar.heroText).toContain("داخل ملوي أو استلمه من المحل");
+    expect(ar.faqFulfillmentAnswer).toContain("التوصيل داخل ملوي أو الاستلام من المحل");
     expect(ar.perks.map((p) => p.key)).toEqual(["delivery", "pickup", "cod"]);
     expect(en.perks.map((p) => p.key)).toEqual(["delivery", "pickup", "cod"]);
+    expect(en.faqFulfillmentAnswer).toContain("Both delivery in Mallawi and store pickup");
   });
 
   it("marks ordering closed when orderingOpen is false even if flags were true", () => {
@@ -81,8 +104,10 @@ describe("resolveFulfillmentCopy", () => {
     const en = resolveFulfillmentCopy("en", "ready", settings);
 
     expect(ar.heroText).toContain("الطلبات مغلقة");
+    expect(ar.faqFulfillmentAnswer).toContain("الطلبات أونلاين مغلقة حاليًا");
     expect(ar.perks.some((p) => p.key === "delivery" || p.key === "pickup")).toBe(false);
     expect(en.heroText).toContain("Ordering is currently closed");
+    expect(en.faqFulfillmentAnswer).toContain("Online ordering is currently closed");
   });
 
   it("derives account guest and address copy strictly from delivery availability", () => {
@@ -154,5 +179,110 @@ describe("SiteFooter", () => {
     expect(htmlEn).toContain(CHOCOLANA_OFFICIAL_FACEBOOK_URL);
     expect(htmlEn).toContain('aria-current="page"');
     expect(htmlEn).toContain("Browse &amp; order");
+  });
+});
+
+describe("SiteHeader", () => {
+  it("renders official uncropped logo, real links, Arabic cart count, and zero /admin links", () => {
+    const htmlAr = renderToStaticMarkup(
+      createElement(SiteHeader, {
+        lang: "ar",
+        currentRoute: "storefront",
+        cartCount: 3,
+        settingsStatus: "ready",
+        settings: {
+          orderingOpen: true,
+          deliveryFeePiasters: null,
+          deliveryCityAr: "ملوي",
+          deliveryCityEn: "Mallawi",
+          pickupEnabled: true,
+        },
+        onOpenCart: () => {},
+        onToggleLanguage: () => {},
+      }),
+    );
+
+    expect(htmlAr).toContain("/img/logo-official.webp");
+    expect(htmlAr).not.toContain("/img/logo.jpg");
+    expect(htmlAr).not.toContain("/admin");
+    expect(htmlAr).toContain('href="/"');
+    expect(htmlAr).toContain('href="/shop"');
+    expect(htmlAr).toContain('href="/favorites"');
+    expect(htmlAr).toContain('href="/orders"');
+    expect(htmlAr).toContain('href="/about"');
+    expect(htmlAr).toContain('href="/contact"');
+    expect(htmlAr).toContain('href="/faq"');
+    expect(htmlAr).toContain('href="/account"');
+    expect(htmlAr).toContain("English");
+    expect(htmlAr).toContain("السلة");
+    expect(htmlAr).toContain("٣");
+
+    const htmlEn = renderToStaticMarkup(
+      createElement(SiteHeader, {
+        lang: "en",
+        currentRoute: "account",
+        settingsStatus: "loading",
+        onToggleLanguage: () => {},
+      }),
+    );
+
+    expect(htmlEn).toContain("/img/logo-official.webp");
+    expect(htmlEn).not.toContain("/admin");
+    expect(htmlEn).toContain('aria-current="page"');
+    expect(htmlEn).toContain("العربية");
+    expect(htmlEn).toContain("Shop");
+    expect(htmlEn).toContain("/favorites");
+    expect(htmlEn).toContain("/orders");
+    expect(htmlEn).toContain('href="/cart"');
+  });
+});
+
+describe("store-client-state helpers", () => {
+  it("clamps cart deltas by product stock, mock-only guard, 10-per-item, and 30-total bounds", () => {
+    const prodA = { id: "a", stock: 25 };
+    const prodB = { id: "b", stock: 25 };
+    expect(applyCartDelta({ a: 10 }, prodA, 1)).toEqual({ a: 10 });
+    expect(applyCartDelta({ a: 10, b: 10, c: 10 }, prodB, 1)).toEqual({ a: 10, b: 10, c: 10 });
+    expect(applyCartDelta({ a: 1 }, prodA, -1)).toEqual({});
+    expect(applyCartDelta({ m: 1 }, { id: "m", stock: 10, tags: ["mock-only"] }, 1)).toEqual({});
+    expect(applyCartDelta({}, { id: "m", stock: 10, tags: ["mock"] }, 1)).toEqual({});
+  });
+
+  it("localizes order statuses in Arabic and English and flags mock-only products", () => {
+    expect(localizeOrderStatus("ar", "pending")).toBe("قيد المراجعة");
+    expect(localizeOrderStatus("en", "out_for_delivery")).toBe("Out for delivery");
+    expect(isMockOnlyProduct({ tags: ["mock-only"] })).toBe(true);
+    expect(isMockOnlyProduct({ tags: ["demo"] })).toBe(false);
+  });
+
+  it("scopes stored checkout attempts strictly to guest vs account namespace", () => {
+    const store: Record<string, string> = {};
+    const orig = (globalThis as { sessionStorage?: Storage }).sessionStorage;
+    Object.defineProperty(globalThis, "sessionStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store[k] ?? null,
+        setItem: (k: string, v: string) => {
+          store[k] = v;
+        },
+        removeItem: (k: string) => {
+          delete store[k];
+        },
+      },
+    });
+    try {
+      writeStoredOrderAttempt({ fingerprint: "fp1", id: "id1", receiptToken: "tok1" }, "guest");
+      expect(readStoredOrderAttempt("guest")?.id).toBe("id1");
+      expect(readStoredOrderAttempt("uid:userA")).toBeNull();
+      writeStoredOrderAttempt({ fingerprint: "fp2", id: "id2", receiptToken: "tok2" }, "uid:userA");
+      expect(readStoredOrderAttempt("uid:userA")?.id).toBe("id2");
+      expect(readStoredOrderAttempt("uid:userB")).toBeNull();
+      expect(readStoredOrderAttempt("guest")?.id).toBe("id1");
+      clearStoredOrderAttempt("uid:userA");
+      clearStoredOrderAttempt("guest");
+      expect(store[ORDER_ATTEMPT_STORAGE_KEY]).toBeUndefined();
+    } finally {
+      Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: orig });
+    }
   });
 });

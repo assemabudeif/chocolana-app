@@ -1,0 +1,293 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import SiteFooter from "@/components/shared/SiteFooter";
+import SiteHeader from "@/components/shared/SiteHeader";
+import { CatalogDemoNotice } from "@/components/storefront/StoreInfo";
+import { formatCountForLang } from "@/lib/format";
+import { isDemoProduct } from "@/lib/site-seo";
+import {
+  applyCartDelta,
+  formatMoney,
+  isMockOnlyProduct,
+  readStoredCart,
+  readStoredLang,
+  writeStoredCart,
+  writeStoredLang,
+  type CartMap,
+  type Lang,
+} from "@/lib/store-client-state";
+import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import { useCustomerFavorites } from "@/lib/use-customer-favorites";
+import type { Category, Product } from "@/lib/types";
+import styles from "./RouteShell.module.css";
+
+const copy = {
+  ar: {
+    home: "الرئيسية",
+    shop: "المتجر",
+    all: "كل المنتجات",
+    loading: "بنجهّز منتجات الفئة…",
+    loadError: "تعذر تحميل الفئة. حاول مرة أخرى.",
+    retry: "حاول مرة أخرى",
+    notFound: "الفئة غير موجودة أو غير متاحة حاليًا.",
+    backToShop: "اتفرج على التشكيلة",
+    search: "ابحث داخل الفئة…",
+    available: "متوفر",
+    soldout: "نفد المخزون",
+    demo: "تجريبي",
+    addToCart: "أضف للسلة",
+    addFav: "أضف للمفضلة",
+    savedFav: "في المفضلة",
+    limitFav: "الحد الأقصى للمفضلة ١٠٠ منتج.",
+    emptyProducts: "لا توجد منتجات مطابقة في هذه الفئة.",
+  },
+  en: {
+    home: "Home",
+    shop: "Shop",
+    all: "All products",
+    loading: "Loading category items…",
+    loadError: "Unable to load this category. Please try again.",
+    retry: "Try again",
+    notFound: "This category was not found or is currently inactive.",
+    backToShop: "Browse the collection",
+    search: "Search in this category…",
+    available: "In stock",
+    soldout: "Sold out",
+    demo: "Demo",
+    addToCart: "Add to cart",
+    addFav: "Add to favorites",
+    savedFav: "Saved",
+    limitFav: "Favorites limit is 100 items.",
+    emptyProducts: "No matching items in this category.",
+  },
+} as const;
+
+export default function CategoryView({ id }: { id: string }) {
+  const [lang, setLang] = useState<Lang>("ar");
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [search, setSearch] = useState("");
+  const [cart, setCart] = useState<CartMap>({});
+  const fav = useCustomerFavorites();
+
+  async function loadCatalog() {
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await fetch("/api/catalog", { cache: "no-store" });
+      if (!res.ok) throw new Error("Catalog fetch failed");
+      const data = (await res.json()) as {
+        categories?: Category[];
+        products?: Product[];
+        settings?: StoreFulfillmentSettings;
+      };
+      setCategories(Array.isArray(data.categories) ? data.categories : []);
+      setProducts(Array.isArray(data.products) ? data.products : []);
+      setSettings(data.settings ?? null);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    setLang(readStoredLang());
+    setCart(readStoredCart());
+    void loadCatalog();
+
+    const syncCart = () => setCart(readStoredCart());
+    window.addEventListener("storage", syncCart);
+    window.addEventListener("chocolana-cart-updated", syncCart);
+    return () => {
+      window.removeEventListener("storage", syncCart);
+      window.removeEventListener("chocolana-cart-updated", syncCart);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    writeStoredLang(lang);
+  }, [lang]);
+
+  const t = copy[lang];
+  const decodedId = decodeURIComponent(id);
+  const activeCategory = useMemo(
+    () => categories.find((c) => c.id === decodedId) ?? null,
+    [categories, decodedId],
+  );
+  const items = useMemo(() => {
+    if (!activeCategory) return [];
+    const q = search.trim().toLowerCase();
+    return products.filter(
+      (p) =>
+        p.categoryId === activeCategory.id &&
+        (!q || p.nameAr.toLowerCase().includes(q) || p.nameEn.toLowerCase().includes(q)),
+    );
+  }, [activeCategory, products, search]);
+  const hasDemo = useMemo(() => items.some(isDemoProduct), [items]);
+  const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
+  const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
+
+  function addItem(p: Product) {
+    const next = applyCartDelta(cart, p, 1);
+    setCart(next);
+    writeStoredCart(next);
+  }
+
+  return (
+    <div className={styles.page} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+      <SiteHeader
+        lang={lang}
+        currentRoute="category"
+        cartCount={totalQty}
+        settingsStatus={settingsStatus}
+        settings={settings}
+        onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
+      />
+
+      <main className={`${styles.container} ${styles.main}`}>
+        <nav className={styles.breadcrumb} aria-label={t.shop}>
+          <Link href="/">{t.home}</Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/shop">{t.shop}</Link>
+          {activeCategory && (
+            <>
+              <span aria-hidden="true">/</span>
+              <span>{lang === "ar" ? activeCategory.nameAr : activeCategory.nameEn || activeCategory.nameAr}</span>
+            </>
+          )}
+        </nav>
+
+        <section className={styles.card}>
+          {categories.length > 0 && (
+            <div className={styles.actions} style={{ marginBottom: 16 }}>
+              <Link href="/shop" className={styles.secondaryBtn}>
+                {t.all}
+              </Link>
+              {categories.map((c) => (
+                <Link
+                  key={c.id}
+                  href={`/category/${encodeURIComponent(c.id)}`}
+                  className={activeCategory?.id === c.id ? styles.primaryBtn : styles.secondaryBtn}
+                >
+                  {lang === "ar" ? c.nameAr : c.nameEn || c.nameAr}
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {loading && <p role="status">{t.loading}</p>}
+
+          {error && (
+            <div className={styles.alert} role="alert">
+              <p>{t.loadError}</p>
+              <button type="button" className={styles.secondaryBtn} onClick={() => void loadCatalog()}>
+                {t.retry}
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && !activeCategory && (
+            <div className={styles.empty}>
+              <p>{t.notFound}</p>
+              <Link href="/shop" className={styles.primaryBtn}>
+                {t.backToShop}
+              </Link>
+            </div>
+          )}
+
+          {!loading && !error && activeCategory && (
+            <>
+              <div className={styles.rowCard} style={{ marginBottom: 16 }}>
+                <h1 className={styles.title} style={{ margin: 0 }}>
+                  {lang === "ar" ? activeCategory.nameAr : activeCategory.nameEn || activeCategory.nameAr} (
+                  {formatCountForLang(items.length, lang)})
+                </h1>
+                <div className={styles.formGrid} style={{ flex: "1 1 220px", minWidth: 0, maxWidth: 340 }}>
+                  <input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={(e) => setSearch(e.target.value)} />
+                </div>
+              </div>
+
+              {fav.error === "limit" && <p className={styles.alert}>{t.limitFav}</p>}
+              {hasDemo && <CatalogDemoNotice lang={lang} />}
+
+              {!items.length ? (
+                <p className={styles.empty}>{t.emptyProducts}</p>
+              ) : (
+                <div className={styles.grid} style={{ marginTop: 14 }}>
+                  {items.map((p) => {
+                    const saved = fav.isFavorite(p.id);
+                    const pName = lang === "ar" ? p.nameAr : p.nameEn || p.nameAr;
+                    return (
+                      <article key={p.id} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
+                        <Link href={`/product/${encodeURIComponent(p.id)}`} className={styles.mediaFrame}>
+                          {p.imageUrl || p.imageUrls[0] ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={p.imageUrl || p.imageUrls[0]} alt={pName} loading="lazy" />
+                          ) : (
+                            <span>✦</span>
+                          )}
+                        </Link>
+                        <div className={styles.badges}>
+                          <span className={p.stock > 0 ? styles.pill : styles.soldPill}>
+                            {p.stock > 0 ? t.available : t.soldout}
+                          </span>
+                          {isDemoProduct(p) && <span className={styles.demoPill}>{t.demo}</span>}
+                        </div>
+                        <Link href={`/product/${encodeURIComponent(p.id)}`}>
+                          <strong>{pName}</strong>
+                        </Link>
+                        <div className={styles.price} style={{ margin: 0, fontSize: "1.15rem" }}>
+                          {formatMoney(lang, p.pricePiasters)}
+                          {p.compareAtPiasters && p.compareAtPiasters > p.pricePiasters ? (
+                            <del>{formatMoney(lang, p.compareAtPiasters)}</del>
+                          ) : null}
+                        </div>
+                        <div className={styles.actions}>
+                          <button
+                            type="button"
+                            className={styles.primaryBtn}
+                            style={{ flex: 1 }}
+                            disabled={totalQty >= 30 || p.stock <= 0 || isMockOnlyProduct(p) || (cart[p.id] ?? 0) >= Math.min(p.stock, 10)}
+                            onClick={() => addItem(p)}
+                          >
+                            {t.addToCart}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            disabled={!fav.authReady || fav.loading}
+                            aria-pressed={saved}
+                            onClick={() => void fav.toggleFavorite(p.id)}
+                          >
+                            {saved ? t.savedFav : t.addFav}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+
+      <SiteFooter
+        lang={lang}
+        currentRoute="storefront"
+        cartCount={totalQty}
+        settingsStatus={settingsStatus}
+        settings={settings}
+        onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
+      />
+    </div>
+  );
+}

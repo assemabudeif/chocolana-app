@@ -1,0 +1,267 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import SiteFooter from "@/components/shared/SiteFooter";
+import SiteHeader from "@/components/shared/SiteHeader";
+import { formatCountForLang } from "@/lib/format";
+import { isDemoProduct } from "@/lib/site-seo";
+import {
+  applyCartDelta,
+  CART_STORAGE_KEY,
+  formatMoney,
+  isMockOnlyProduct,
+  readStoredCart,
+  readStoredLang,
+  writeStoredCart,
+  writeStoredLang,
+  type CartMap,
+  type Lang,
+} from "@/lib/store-client-state";
+import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import type { Product } from "@/lib/types";
+import styles from "./RouteShell.module.css";
+
+const copy = {
+  ar: {
+    home: "الرئيسية",
+    shop: "المتجر",
+    title: "سلة التسوق",
+    loading: "بنجهّز السلة…",
+    loadError: "تعذر تحميل بيانات المنتجات. حاول مرة أخرى.",
+    retry: "حاول مرة أخرى",
+    empty: "السلة فاضية لسه.",
+    emptyHint: "اتفرج على التشكيلة وضيف اللي يعجبك.",
+    browse: "اتفرج على التشكيلة",
+    unavailable: "المنتج غير متاح حاليًا",
+    stockWarning: "الكمية المطلوبة أكبر من المتاح.",
+    demo: "عرض تجريبي",
+    remove: "حذف",
+    subtotal: "المجموع الفرعي",
+    checkout: "إتمام الطلب",
+    closedNotice: "الطلبات أونلاين مغلقة حاليًا، تقدر تراجع السلة وترجع وقت فتح الطلب.",
+    limitNote: "الحد الأقصى ١٠ قطع للمنتج و٣٠ قطعة في الطلب.",
+  },
+  en: {
+    home: "Home",
+    shop: "Shop",
+    title: "Shopping Cart",
+    loading: "Loading your cart…",
+    loadError: "Unable to load catalog items. Please try again.",
+    retry: "Try again",
+    empty: "Your cart is empty.",
+    emptyHint: "Browse the collection and add what you like.",
+    browse: "Browse the collection",
+    unavailable: "Currently unavailable",
+    stockWarning: "Requested quantity exceeds available stock.",
+    demo: "Demo preview",
+    remove: "Remove",
+    subtotal: "Subtotal",
+    checkout: "Proceed to checkout",
+    closedNotice: "Online ordering is closed right now. Your cart stays saved here.",
+    limitNote: "Maximum 10 units per item and 30 items per order.",
+  },
+} as const;
+
+export default function CartPageView() {
+  const [lang, setLang] = useState<Lang>("ar");
+  const [cart, setCart] = useState<CartMap>({});
+  const [products, setProducts] = useState<Product[]>([]);
+  const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  async function loadCatalog() {
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await fetch("/api/catalog", { cache: "no-store" });
+      if (!res.ok) throw new Error("Catalog load failed");
+      const data = (await res.json()) as { products?: Product[]; settings?: StoreFulfillmentSettings };
+      setProducts(Array.isArray(data.products) ? data.products : []);
+      setSettings(data.settings ?? null);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    setLang(readStoredLang());
+    setCart(readStoredCart());
+    void loadCatalog();
+
+    const syncCart = () => setCart(readStoredCart());
+    window.addEventListener("storage", syncCart);
+    window.addEventListener("chocolana-cart-updated", syncCart);
+    return () => {
+      window.removeEventListener("storage", syncCart);
+      window.removeEventListener("chocolana-cart-updated", syncCart);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    writeStoredLang(lang);
+  }, [lang]);
+
+  const t = copy[lang];
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const lines = useMemo(
+    () =>
+      Object.entries(cart)
+        .filter(([, qty]) => qty > 0)
+        .map(([id, qty]) => ({ id, qty, product: byId.get(id) ?? null })),
+    [cart, byId],
+  );
+  const totalQty = useMemo(() => lines.reduce((sum, l) => sum + l.qty, 0), [lines]);
+  const subtotal = useMemo(
+    () => lines.reduce((sum, l) => sum + (l.product ? l.product.pricePiasters * l.qty : 0), 0),
+    [lines],
+  );
+  const hasInvalidLine =
+    totalQty > 30 || lines.some((l) => !l.product || isMockOnlyProduct(l.product) || l.product.stock < l.qty || l.qty < 1 || l.qty > 10);
+  const deliveryEnabled =
+    settings?.deliveryFeePiasters !== null && settings?.deliveryFeePiasters !== undefined;
+  const orderingAvailable = Boolean(settings?.orderingOpen && (settings.pickupEnabled || deliveryEnabled));
+  const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
+
+  function updateQty(id: string, delta: number) {
+    const product = byId.get(id);
+    if (!product) return;
+    const next = applyCartDelta(cart, product, delta);
+    setCart(next);
+    writeStoredCart(next);
+  }
+
+  function removeItem(id: string) {
+    const next = { ...cart };
+    delete next[id];
+    setCart(next);
+    writeStoredCart(next);
+  }
+
+  return (
+    <div className={styles.page} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} data-cart-key={CART_STORAGE_KEY}>
+      <SiteHeader
+        lang={lang}
+        currentRoute="cart"
+        cartCount={totalQty}
+        settingsStatus={settingsStatus}
+        settings={settings}
+        onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
+      />
+
+      <main className={`${styles.container} ${styles.main}`}>
+        <nav className={styles.breadcrumb} aria-label={t.title}>
+          <Link href="/">{t.home}</Link>
+          <span aria-hidden="true">/</span>
+          <span>{t.title}</span>
+        </nav>
+
+        <section className={styles.card}>
+          <h1 className={styles.title}>{t.title}</h1>
+          <p className={styles.desc}>{t.limitNote}</p>
+
+          {loading && <p role="status">{t.loading}</p>}
+
+          {error && (
+            <div className={styles.alert} role="alert">
+              <p>{t.loadError}</p>
+              <button type="button" className={styles.secondaryBtn} onClick={() => void loadCatalog()}>
+                {t.retry}
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && !lines.length && (
+            <div className={styles.empty}>
+              <p>{t.empty}</p>
+              <p>{t.emptyHint}</p>
+              <Link href="/shop" className={styles.primaryBtn}>
+                {t.browse}
+              </Link>
+            </div>
+          )}
+
+          {!loading && !error && lines.length > 0 && (
+            <div className={styles.listStack}>
+              {lines.map((line) => (
+                <article key={line.id} className={styles.rowCard}>
+                  <div>
+                    {line.product ? (
+                      <>
+                        <Link href={`/product/${encodeURIComponent(line.id)}`}>
+                          <strong>{lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr}</strong>
+                        </Link>
+                        <div>
+                          <span>{formatMoney(lang, line.product.pricePiasters * line.qty)}</span>
+                          {isDemoProduct(line.product) && (
+                            <span className={styles.demoPill} style={{ marginInlineStart: 8 }}>
+                              {t.demo}
+                            </span>
+                          )}
+                        </div>
+                        {line.qty > line.product.stock && <p className={styles.alert}>{t.stockWarning}</p>}
+                      </>
+                    ) : (
+                      <strong>{t.unavailable} ({line.id})</strong>
+                    )}
+                  </div>
+
+                  <div className={styles.actions}>
+                    {line.product && (
+                      <div className={styles.qtyControls}>
+                        <button type="button" onClick={() => updateQty(line.id, -1)} aria-label="-">
+                          −
+                        </button>
+                        <span>{formatCountForLang(line.qty, lang)}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(line.id, 1)}
+                          disabled={totalQty >= 30 || line.qty >= Math.min(line.product.stock, 10)}
+                          aria-label="+"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                    <button type="button" className={styles.secondaryBtn} onClick={() => removeItem(line.id)}>
+                      {t.remove}
+                    </button>
+                  </div>
+                </article>
+              ))}
+
+              <div className={styles.rowCard}>
+                <strong>
+                  {t.subtotal}: {formatMoney(lang, subtotal)}
+                </strong>
+                {!orderingAvailable ? (
+                  <p className={styles.notice}>{t.closedNotice}</p>
+                ) : hasInvalidLine ? (
+                  <p className={styles.alert}>{t.stockWarning}</p>
+                ) : (
+                  <Link href="/checkout" className={styles.primaryBtn}>
+                    {t.checkout}
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      </main>
+
+      <SiteFooter
+        lang={lang}
+        currentRoute="storefront"
+        cartCount={totalQty}
+        settingsStatus={settingsStatus}
+        settings={settings}
+        onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
+      />
+    </div>
+  );
+}
