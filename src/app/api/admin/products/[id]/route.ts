@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
-import { ApiError, errorResponse } from "@/lib/errors";
+import { ApiError, badRequest, errorResponse } from "@/lib/errors";
 import { db } from "@/lib/firebase-admin";
 import { serialize } from "@/lib/serialize";
 import { parseProductInput } from "@/lib/validation";
@@ -12,9 +12,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     await requireAdmin(req);
     const { id } = await params;
     const ref = db().collection("products").doc(id);
-    if (!(await ref.get()).exists) throw new ApiError(404, "PRODUCT_UNAVAILABLE", "Product not found");
-    const data = parseProductInput(await req.json().catch(() => null), true);
-    await ref.update({ ...data, updatedAt: Timestamp.now() });
+    const body=await req.json().catch(()=>null);
+    const data=parseProductInput(body,true);
+    if("stock" in data && (typeof body?.expectedStock!=="number" || !Number.isSafeInteger(body.expectedStock) || body.expectedStock<0)) throw badRequest("expectedStock is required when changing stock");
+    await db().runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists) throw new ApiError(404,"PRODUCT_UNAVAILABLE","Product not found");
+      if("stock" in data && snap.data()?.stock!==body.expectedStock) throw new ApiError(409,"STOCK_CHANGED","Stock changed; reload the product before saving");
+      tx.update(ref,{...data,updatedAt:Timestamp.now()});
+    });
     const doc = await ref.get();
     return Response.json({ product: serialize(doc.id, doc.data()) });
   } catch (err) { return errorResponse(err); }

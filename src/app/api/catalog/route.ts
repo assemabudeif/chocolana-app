@@ -16,7 +16,8 @@ export async function GET(req: Request) {
       firestore.collection("products").where("active", "==", true).get(),
     ]);
     const categories = catSnap.docs.map((d) => serialize(d.id, d.data()));
-    let products = prodSnap.docs.map((d) => serialize(d.id, d.data()));
+    const visibleCategories=new Set(categories.map(c=>c.id));
+    let products = prodSnap.docs.map((d) => serialize(d.id, d.data())).filter(p=>visibleCategories.has(p.categoryId));
     if (categorySlug) {
       const cat = categories.find((c) => c.slug === categorySlug);
       products = cat ? products.filter((p) => p.categoryId === cat.id) : [];

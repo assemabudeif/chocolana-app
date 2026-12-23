@@ -13,7 +13,7 @@ export async function getStoreSettings(): Promise<StoreSettings> {
   const snap = await db().collection("settings").doc("store").get();
   const s = snap.data() ?? {};
   return {
-    orderingOpen: s.orderingOpen !== false,
+    orderingOpen: s.orderingOpen === true,
     deliveryFeePiasters: typeof s.deliveryFeePiasters === "number" ? s.deliveryFeePiasters : null,
     deliveryCityAr: DELIVERY_CITY_AR,
     deliveryCityEn: DELIVERY_CITY_EN,

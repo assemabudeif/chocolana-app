@@ -14,6 +14,8 @@ export interface Product {
 export interface OrderItemInput { productId: string; qty: number }
 export interface CreateOrderInput {
   clientRequestId: string;
+  receiptToken: string;
+  expectedTotalPiasters: number;
   items: OrderItemInput[];
   fulfillment: Fulfillment;
   paymentMethod: "cod";

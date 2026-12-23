@@ -4,11 +4,12 @@ import { db } from "./firebase-admin";
 import type { CreateOrderInput, OrderLine, OrderStatus } from "./types";
 import { canTransition, canonicalOrderPayload, computeTotals, isDeliveryCity } from "./validation";
 import { createHash } from "crypto";
+const digest = (v: string) => createHash("sha256").update(v).digest("hex");
 
 function orderNumber(clientRequestId: string): string {
   const d = new Date();
   const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
-  return `CH-${ymd}-${clientRequestId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+  return `CH-${ymd}-${clientRequestId.replace(/-/g, "").toUpperCase()}`;
 }
 
 export interface CreatedOrder {
@@ -21,18 +22,20 @@ export interface CreatedOrder {
  * stock verification + decrement, and order write happen in one transaction.
  * Replaying the same clientRequestId returns the original order untouched.
  */
-export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder> {
+export async function createOrder(input: CreateOrderInput, trustedIp?: string): Promise<CreatedOrder> {
   const firestore = db();
   const idemRef = firestore.collection("idempotencyKeys").doc(input.clientRequestId);
   const orderRef = firestore.collection("orders").doc();
   const settingsRef = firestore.collection("settings").doc("store");
+  const normalizedPhone=input.customer.phone.replace(/[^0-9]/g,"").replace(/^0020/,"0").replace(/^20(?=1)/,"0");
+  const limits = [{key:digest("phone:"+normalizedPhone),max:8,ms:30*60_000}, ...(trustedIp?[{key:digest("ip:"+trustedIp),max:20,ms:10*60_000}]:[])];
   const productRefs = input.items.map((i) => firestore.collection("products").doc(i.productId));
 
   return firestore.runTransaction(async (tx) => {
     const payloadHash = createHash("sha256").update(canonicalOrderPayload(input)).digest("hex");
     const idem = await tx.get(idemRef);
     if (idem.exists) {
-      if (idem.data()!.payloadHash && idem.data()!.payloadHash !== payloadHash) {
+      if (idem.data()!.receiptTokenHash !== digest(input.receiptToken) || idem.data()!.payloadHash !== payloadHash) {
         throw new ApiError(409, "IDEMPOTENCY_KEY_REUSED", "clientRequestId was already used with a different payload");
       }
       const existing = await tx.get(firestore.collection("orders").doc(idem.data()!.orderId as string));
@@ -45,14 +48,14 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
     }
     const settingsSnap = await tx.get(settingsRef);
     const settings = settingsSnap.data() ?? {};
-    if (settings.orderingOpen === false) throw new ApiError(409, "ORDERING_CLOSED", "Ordering is currently closed");
+    if (settings.orderingOpen !== true) throw new ApiError(409, "ORDERING_CLOSED", "Ordering is currently closed");
     let deliveryFeePiasters = 0;
     if (input.fulfillment === "delivery") {
       // Delivery is Mallawi-only (business rule), enforced server-side.
       if (!input.address || !isDeliveryCity(input.address.city)) {
         throw new ApiError(400, "DELIVERY_CITY_NOT_SUPPORTED", "Delivery is available inside Mallawi only");
       }
-      if (typeof settings.deliveryFeePiasters !== "number") {
+      if (!Number.isSafeInteger(settings.deliveryFeePiasters) || settings.deliveryFeePiasters < 0) {
         throw new ApiError(409, "DELIVERY_NOT_CONFIGURED", "Delivery fee is not configured yet");
       }
       deliveryFeePiasters = settings.deliveryFeePiasters;
@@ -60,6 +63,15 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
       throw new ApiError(409, "PICKUP_DISABLED", "Pickup is currently disabled");
     }
 
+    const nowMs=Date.now();
+    const rates = await Promise.all(limits.map(async limit => {
+      const ref=firestore.collection("orderRateLimits").doc(limit.key);
+      const snap=await tx.get(ref);const data=snap.data();
+      const start=typeof data?.windowStart==="number" && nowMs-data.windowStart<limit.ms ? data.windowStart : nowMs;
+      const count=start===data?.windowStart ? Number(data?.count)||0 : 0;
+      if(count>=limit.max)throw new ApiError(429,"RATE_LIMITED","Too many orders; please try later");
+      return {ref,start,count};
+    }));
     const lines: OrderLine[] = [];
     for (let idx = 0; idx < input.items.length; idx++) {
       const item = input.items[idx];
@@ -68,9 +80,11 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
         throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Product ${item.productId} is unavailable`);
       }
       const p = snap.data()!;
-      if (typeof p.stock !== "number" || p.stock < item.qty) {
+      if(typeof p.categoryId!=="string" || (await tx.get(firestore.collection("categories").doc(p.categoryId))).data()?.active!==true) throw new ApiError(409,"PRODUCT_UNAVAILABLE", "Product category is unavailable");
+      if (!Number.isSafeInteger(p.stock) || p.stock < item.qty) {
         throw new ApiError(409, "INSUFFICIENT_STOCK", `Insufficient stock for ${p.sku ?? item.productId}`);
       }
+      if(!Number.isSafeInteger(p.pricePiasters)||p.pricePiasters<0) throw new ApiError(409,"PRODUCT_UNAVAILABLE","Product price is not configured");
       lines.push({
         productId: snap.id, sku: p.sku, nameAr: p.nameAr, nameEn: p.nameEn,
         unitPricePiasters: p.pricePiasters, qty: item.qty,
@@ -78,6 +92,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
       });
     }
     const totals = computeTotals(lines, deliveryFeePiasters);
+    if (!Number.isSafeInteger(totals.totalPiasters) || totals.totalPiasters !== input.expectedTotalPiasters) throw new ApiError(409,"PRICE_CHANGED","Prices or delivery fee changed; review the updated total before confirming");
     const now = Timestamp.now();
     const number = orderNumber(input.clientRequestId);
     lines.forEach((line, idx) => {
@@ -89,7 +104,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
       customer: input.customer, address: input.address ?? null,
       status: "pending", stockRestored: false, createdAt: now, updatedAt: now,
     });
-    tx.set(idemRef, { orderId: orderRef.id, payloadHash, createdAt: now });
+    tx.set(idemRef, { orderId: orderRef.id, payloadHash, receiptTokenHash:digest(input.receiptToken), createdAt: now });
+    rates.forEach(({ref,start,count})=>tx.set(ref,{windowStart:start,count:count+1,updatedAt:now}));
     return { orderId: orderRef.id, orderNumber: number, status: "pending" as OrderStatus, ...totals, replayed: false };
   });
 }
@@ -102,7 +118,7 @@ export async function updateOrderStatus(orderId: string, next: OrderStatus) {
     const snap = await tx.get(orderRef);
     if (!snap.exists) throw new ApiError(404, "ORDER_NOT_FOUND", "Order not found");
     const order = snap.data()!;
-    if (!canTransition(order.status, next)) {
+    if (!canTransition(order.status, next, order.fulfillment)) {
       throw new ApiError(409, "INVALID_TRANSITION", `Cannot move order from ${order.status} to ${next}`);
     }
     const now = Timestamp.now();
@@ -118,4 +134,15 @@ export async function updateOrderStatus(orderId: string, next: OrderStatus) {
     tx.update(orderRef, patch);
     return { id: orderId, status: next };
   });
+}
+
+/** Private receipt capability: a random token is required, and PII is never returned. */
+export async function recoverOrderReceipt(clientRequestId:string,receiptToken:string) {
+  const firestore=db();
+  const idempotency=await firestore.collection("idempotencyKeys").doc(clientRequestId).get();
+  if(!idempotency.exists || idempotency.data()?.receiptTokenHash!==digest(receiptToken)) throw new ApiError(404,"ORDER_NOT_FOUND","Order not found");
+  const doc=await firestore.collection("orders").doc(idempotency.data()!.orderId as string).get();
+  if(!doc.exists) throw new ApiError(404,"ORDER_NOT_FOUND","Order not found");
+  const o=doc.data()!;
+  return {orderId:doc.id,orderNumber:o.orderNumber,subtotalPiasters:o.subtotalPiasters,deliveryFeePiasters:o.deliveryFeePiasters,totalPiasters:o.totalPiasters,status:o.status};
 }

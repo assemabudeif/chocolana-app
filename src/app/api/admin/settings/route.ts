@@ -21,7 +21,7 @@ export async function PATCH(req: Request) {
     const patch: Record<string, unknown> = { updatedAt: Timestamp.now() };
     if (body.deliveryFeePiasters !== undefined) {
       if (body.deliveryFeePiasters !== null &&
-          (typeof body.deliveryFeePiasters !== "number" || !Number.isInteger(body.deliveryFeePiasters) || body.deliveryFeePiasters < 0)) {
+          (typeof body.deliveryFeePiasters !== "number" || !Number.isSafeInteger(body.deliveryFeePiasters) || body.deliveryFeePiasters < 0)) {
         throw badRequest("deliveryFeePiasters must be null or a non-negative integer");
       }
       patch.deliveryFeePiasters = body.deliveryFeePiasters;

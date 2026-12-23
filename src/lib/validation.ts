@@ -1,7 +1,8 @@
-import { badRequest } from "./errors";
+import { ApiError, badRequest } from "./errors";
 import type { CreateOrderInput } from "./types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PHONE_RE = /^[+0-9][0-9\s-]{7,19}$/;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -11,21 +12,32 @@ function str(v: unknown, field: string, max = 200): string {
   if (typeof v !== "string" || v.trim().length === 0 || v.length > max) throw badRequest(`Invalid ${field}`);
   return v.trim();
 }
+export function parseReceiptAccess(body: unknown) {
+  if (!isRecord(body) || typeof body.clientRequestId !== "string" || !UUID_RE.test(body.clientRequestId) || typeof body.receiptToken !== "string" || !UUID_V4_RE.test(body.receiptToken)) throw badRequest("Invalid receipt access");
+  return { clientRequestId: body.clientRequestId, receiptToken: body.receiptToken };
+}
 export function parseCreateOrder(body: unknown): CreateOrderInput {
   if (!isRecord(body)) throw badRequest("Body must be an object");
   const clientRequestId = str(body.clientRequestId, "clientRequestId", 64);
   if (!UUID_RE.test(clientRequestId)) throw badRequest("clientRequestId must be a UUID");
+  const receiptToken = str(body.receiptToken, "receiptToken", 36);
+  if (!UUID_V4_RE.test(receiptToken)) throw badRequest("receiptToken must be a random v4 UUID");
+  const expectedTotalPiasters = body.expectedTotalPiasters;
+  if (typeof expectedTotalPiasters !== "number" || !Number.isSafeInteger(expectedTotalPiasters) || expectedTotalPiasters < 0) throw badRequest("expectedTotalPiasters must be a non-negative integer");
   if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 50) throw badRequest("items must be a non-empty array");
   const seen = new Set<string>();
   const items = body.items.map((raw) => {
     if (!isRecord(raw)) throw badRequest("Invalid item");
     const productId = str(raw.productId, "productId", 128);
+    if(productId.includes("/")) throw badRequest("Invalid productId");
     if (seen.has(productId)) throw badRequest("Duplicate productId in items");
     seen.add(productId);
     const qty = raw.qty;
-    if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 1 || qty > 999) throw badRequest("qty must be an integer 1-999");
+    if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 1) throw badRequest("qty must be a positive integer");
+    if (qty > 10) throw new ApiError(400, "QUANTITY_LIMIT", "Maximum 10 units per product and 30 units per order");
     return { productId, qty };
   });
+  if (items.reduce((n,item)=>n+item.qty,0)>30) throw new ApiError(400,"QUANTITY_LIMIT","Maximum 30 units per order");
   if (body.fulfillment !== "delivery" && body.fulfillment !== "pickup") throw badRequest("fulfillment must be delivery or pickup");
   if (body.paymentMethod !== "cod") throw badRequest("paymentMethod must be cod");
   if (!isRecord(body.customer)) throw badRequest("customer is required");
@@ -41,8 +53,8 @@ export function parseCreateOrder(body: unknown): CreateOrderInput {
       ...(typeof body.address.notes === "string" && body.address.notes.trim() ? { notes: body.address.notes.trim().slice(0, 500) } : {}),
     };
   }
-  // Client-sent prices/totals are deliberately ignored; the server prices the order.
-  return { clientRequestId, items, fulfillment: body.fulfillment, paymentMethod: "cod", customer, ...(address ? { address } : {}) };
+  // Client-sent prices are ignored; expectedTotalPiasters is only an acknowledgement precondition.
+  return { clientRequestId, receiptToken, expectedTotalPiasters, items, fulfillment: body.fulfillment, paymentMethod: "cod", customer, ...(address ? { address } : {}) };
 }
 
 export function computeTotals(lines: { unitPricePiasters: number; qty: number }[], deliveryFeePiasters: number) {
@@ -58,7 +70,8 @@ const TRANSITIONS: Record<string, string[]> = {
   delivered: [],
   cancelled: [],
 };
-export function canTransition(from: string, to: string): boolean {
+export function canTransition(from: string, to: string, fulfillment = "delivery"): boolean {
+  if (fulfillment === "pickup" && from === "preparing") return ["delivered", "cancelled"].includes(to);
   return (TRANSITIONS[from] ?? []).includes(to);
 }
 
@@ -76,15 +89,15 @@ export function parseProductInput(body: unknown, partial: boolean): Record<strin
     else if (!partial && f !== "descriptionAr" && f !== "descriptionEn") throw badRequest(`${f} is required`);
   }
   if (body.pricePiasters !== undefined) {
-    if (typeof body.pricePiasters !== "number" || !Number.isInteger(body.pricePiasters) || body.pricePiasters < 0) throw badRequest("pricePiasters must be a non-negative integer");
+    if (typeof body.pricePiasters !== "number" || !Number.isSafeInteger(body.pricePiasters) || body.pricePiasters < 0) throw badRequest("pricePiasters must be a non-negative integer");
     out.pricePiasters = body.pricePiasters;
   } else if (!partial) throw badRequest("pricePiasters is required");
   if (body.compareAtPiasters !== undefined) {
-    if (body.compareAtPiasters !== null && (typeof body.compareAtPiasters !== "number" || !Number.isInteger(body.compareAtPiasters) || body.compareAtPiasters < 0)) throw badRequest("compareAtPiasters must be null or a non-negative integer");
+    if (body.compareAtPiasters !== null && (typeof body.compareAtPiasters !== "number" || !Number.isSafeInteger(body.compareAtPiasters) || body.compareAtPiasters < 0)) throw badRequest("compareAtPiasters must be null or a non-negative integer");
     out.compareAtPiasters = body.compareAtPiasters;
   }
   if (body.stock !== undefined) {
-    if (typeof body.stock !== "number" || !Number.isInteger(body.stock) || body.stock < 0) throw badRequest("stock must be a non-negative integer");
+    if (typeof body.stock !== "number" || !Number.isSafeInteger(body.stock) || body.stock < 0) throw badRequest("stock must be a non-negative integer");
     out.stock = body.stock;
   } else if (!partial) out.stock = 0;
   if (body.imageUrls !== undefined) {
@@ -139,6 +152,7 @@ export function isDeliveryCity(city: string): boolean {
 }
 export function canonicalOrderPayload(input: CreateOrderInput): string {
   return JSON.stringify({
+    expectedTotalPiasters: input.expectedTotalPiasters,
     items: [...input.items].sort((a, b) => a.productId.localeCompare(b.productId)),
     fulfillment: input.fulfillment,
     paymentMethod: input.paymentMethod,

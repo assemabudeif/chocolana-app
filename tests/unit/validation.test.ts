@@ -3,6 +3,8 @@ import { canTransition, canonicalOrderPayload, computeTotals, isDeliveryCity, pa
 
 const valid = {
   clientRequestId: "123e4567-e89b-12d3-a456-426614174000",
+  receiptToken: "123e4567-e89b-42d3-a456-426614174001",
+  expectedTotalPiasters: 30000,
   items: [{ productId: "p1", qty: 2 }],
   fulfillment: "delivery",
   paymentMethod: "cod",
@@ -16,6 +18,12 @@ describe("parseCreateOrder", () => {
     const input = parseCreateOrder(valid);
     expect(input.items).toEqual([{ productId: "p1", qty: 2 }]);
     expect(input).not.toHaveProperty("totalPiasters");
+  });
+  it("requires a strong receipt token and acknowledged total",()=>{
+    expect(()=>parseCreateOrder({...valid,receiptToken:"bad"})).toThrow();
+    expect(()=>parseCreateOrder({...valid,expectedTotalPiasters:undefined})).toThrow();
+    expect(()=>parseCreateOrder({...valid,items:[{productId:"p1",qty:11}]})).toThrow();
+    expect(()=>parseCreateOrder({...valid,items:Array.from({length:4},(_,i)=>({productId:"p"+i,qty:10}))})).toThrow();
   });
   it("rejects non-UUID clientRequestId", () => {
     expect(() => parseCreateOrder({ ...valid, clientRequestId: "abc" })).toThrow();
@@ -48,6 +56,7 @@ describe("canTransition", () => {
     expect(canTransition("preparing", "cancelled")).toBe(true);
     expect(canTransition("out_for_delivery", "delivered")).toBe(true);
   });
+  it("allows pickup completion directly, not out-for-delivery",()=>{expect(canTransition("preparing","delivered","pickup")).toBe(true);expect(canTransition("preparing","out_for_delivery","pickup")).toBe(false);});
   it("blocks skipping and terminal transitions", () => {
     expect(canTransition("pending", "delivered")).toBe(false);
     expect(canTransition("delivered", "cancelled")).toBe(false);

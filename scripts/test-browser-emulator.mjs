@@ -31,7 +31,7 @@ const qaPassword="qa-Local123!";
 const button = (page,name) => page.getByRole("button",{name,exact:true});
 const byLabel = (page,name) => page.getByLabel(name,{exact:true});
 const screenshots = process.env.CHOCOLANA_QA_SCREENSHOTS;
-async function snap(page,name){ if(screenshots){await mkdir(screenshots,{recursive:true});await page.screenshot({path:`${screenshots}/${name}.png`,fullPage:true});} }
+async function snap(page,name){ if(screenshots){await mkdir(screenshots,{recursive:true});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`${screenshots}/${name}.png`,fullPage:true});} }
 async function signup() {
   const email = `qa-${randomUUID()}@example.test`;
   const r = await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key",{
@@ -100,9 +100,9 @@ try {
   await shop.getByRole("searchbox").fill("no such product"); await shop.getByText("No matching products.",{exact:true}).waitFor();
   await shop.getByRole("searchbox").fill("Truffle");
   await button(shop,"QA Truffle").click(); await shop.getByRole("dialog").waitFor();
-  await shop.getByRole("dialog").getByText(/123.45/).waitFor(); await shop.getByRole("dialog").getByRole("button",{name:"Add to cart",exact:true}).click();
+  await shop.getByRole("dialog").getByText(/123.45/).waitFor();await snap(shop,"product-detail-mobile"); await shop.getByRole("dialog").getByRole("button",{name:"Add to cart",exact:true}).click();
   await shop.getByRole("dialog").getByRole("button",{name:/Cart/}).click();
-  pass("catalog search and live product detail");
+  pass("catalog search and live product detail");await snap(shop,"cart-mobile");
   await shop.getByRole("dialog").getByRole("button",{name:"Increase quantity"}).click();
   await shop.getByRole("dialog").getByRole("button",{name:"Checkout",exact:true}).click();
   await byLabel(shop,"Delivery").check(); await byLabel(shop,"Name").fill("Browser QA");
@@ -110,14 +110,26 @@ try {
   await byLabel(shop,"Street and address").fill("QA Street");
   assert.equal(await byLabel(shop,"City").inputValue(),"Mallawi");
   await shop.getByRole("dialog").getByText(/271.9/).waitFor();
+  await button(owner,"Products").click();assert.equal(await owner.getByRole("status").count(),0);await button(owner,"Edit").click();await byLabel(owner,"Stock").fill("7");
+  await product.update({pricePiasters:12445});
+  await button(shop,"Confirm order").click();await shop.getByText("The amount changed. Review the updated total and confirm again.",{exact:true}).waitFor();
+  assert.equal((await db.collection("orders").get()).size,0);assert.equal((await product.get()).data().stock,6);
+  await shop.getByRole("dialog").getByText(/273.9/).waitFor();pass("price change requires explicit reconfirmation");
   await snap(shop,"checkout-mobile");
-  await button(shop,"Confirm order").click(); await shop.getByText("Your order is received!",{exact:true}).waitFor();
+  await shop.route("**/api/orders",async route=>{if(route.request().method()==="POST"){await route.fetch();await route.abort();}else await route.continue();});
+  await shop.route("**/api/orders/receipt",route=>route.abort());
+  await button(shop,"Confirm order").click();await shop.getByRole("dialog").getByRole("alert").waitFor();
+  assert.equal((await db.collection("orders").get()).size,1);
+  await shop.unroute("**/api/orders");await shop.unroute("**/api/orders/receipt");
+  await shop.reload();await shop.getByText("Your order is received!",{exact:true}).waitFor();pass("lost checkout response and reload recovered private receipt");
   const orders=await db.collection("orders").get(); assert.equal(orders.size,1);
-  const order=orders.docs[0]; assert.equal(order.data().totalPiasters,27190);
+  const order=orders.docs[0]; assert.equal(order.data().totalPiasters,27390);
   assert.equal(order.data().customer.name,"Browser QA");
   assert.equal((await product.get()).data().stock,4); pass("real delivery checkout, server totals and stock");
   await snap(shop,"success-mobile");
 
+  await button(owner,"Save product").click();await owner.getByRole("alert").filter({hasText:"Stock changed"}).waitFor();assert.equal((await product.get()).data().stock,4);pass("stale admin stock edit cannot overwrite checkout");
+  await button(owner,"Cancel").click();
   await button(owner,"Orders").click(); await button(owner,"Refresh").click();
   await owner.getByRole("heading",{name:order.data().orderNumber,exact:true}).waitFor();
   await owner.getByText("Browser QA",{exact:false}).waitFor(); pass("customer order appears in authenticated admin");
@@ -131,6 +143,8 @@ try {
   await shop.setViewportSize({width:1440,height:900}); await shop.reload(); await noOverflow(shop); await snap(shop,"storefront-desktop");
   await shop.setViewportSize({width:390,height:844}); await noOverflow(shop); await snap(shop,"storefront-mobile");
   pass("storefront desktop/mobile responsive");
+  await button(shop,"العربية").click();assert.equal(await shop.locator("html").getAttribute("dir"),"rtl");await noOverflow(shop);await snap(shop,"storefront-ar-mobile");
+  await shop.setViewportSize({width:1440,height:900});await noOverflow(shop);await snap(shop,"storefront-ar-desktop");pass("Arabic RTL storefront populated at both widths");
   console.log("Browser integration checks passed:",passed);
 } finally {
   await browser?.close();

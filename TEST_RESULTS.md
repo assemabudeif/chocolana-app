@@ -27,3 +27,10 @@ No `.env`, credentials, or `node_modules` in this package.
 - Firestore rules: 5/5; API integration: 15/15 (isolated cloud Firestore/Auth emulators).
 - Browser integration: 15/15 using Chromium with production Next.js build configured for isolated test Firebase. Verified Arabic/English direction, mobile/desktop widths, genuine admin authentication and non-admin denial, create category/product, price in integer piasters, editing/clearing description, store settings, product search/detail, checkout COD with server total/stock, order visible to admin, cancellation/restock and logout.
 - Total: 47 passed checks across four suites. No emulator on owner's laptop, no live Firebase or actual customer orders used. Live Firebase configuration, deployment, domain and production checkout remain unverified.
+
+## Release hardening regression (2026-12-23)
+
+- PASS: typecheck, lint, production build (without emulator config), unit 14/14, Firestore rules 5/5, HTTP API 25/25, browser 19/19 (63 checks total).
+- Browser verified stale price requires fresh confirmation (no stock reservation before acceptance), committed checkout with lost response and page reload recovers a private receipt without a duplicate, stale admin absolute inventory edit fails safely and refreshes data, cancellation restores stock, RTL/LTR and responsive both widths.
+- API also verified wrong receipt token denied, no customer fields in public receipt, excessive quantities/throttling, closed-by-default order reception, hidden categories, product ID lookup and concurrent order stock safety. Pickup-specific transition covered by unit test.
+- All testing cloud-only using disposable Firebase/Auth emulators; no live Firebase, no actual customer orders. Before enabling real public orders: verify Firebase/Vercel production config and indexes, configure edge WAF abuse controls, agree owner process for stale pending reservations; no automatic reservation expiry or phone possession verification. The site can launch with ordering closed.

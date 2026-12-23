@@ -33,7 +33,7 @@ npm run test:browser # builds an emulator-configured Next.js app, seeds disposab
 - Configure the public Firebase SDK settings and server-only Admin credentials in the hosting environment, not Git or chat. Remove all emulator environment variables for a production deployment. Rebuild after setting public variables.
 - Provision the shop owner account through Firebase Authentication, then create `admins/<uid>` with `active: true` via the trusted console/Admin SDK. Do not expose a public admin signup path.
 - Deploy the approved rules/indexes only to the intended live Firebase project and verify indexes are ready. Configure store settings (delivery fee, pickup and ordering status) via the authenticated dashboard.
-- Verify the live setup: catalog, pickup/delivery checkout with approved test data, order appearance and cancellation, and non-admin denial. Keep ordering closed until the launch checks pass.
+- Verify the live setup: catalog, pickup/delivery checkout with approved test data, order appearance and cancellation, and non-admin denial. Ordering defaults closed until the launch checks pass. Before opening public COD orders, enable appropriate edge abuse protection (Vercel WAF rate limit/challenge on POST /api/orders) and agree the shop’s pending-order verification/cancellation process. The app limits quantities and successful reservations by phone and Vercel IP but cannot verify possession of a phone number. Review and cancel unconfirmed orders promptly to release stock; automatic expiry is not enabled.
 - Optional image provider remains off by default: use public HTTPS image URLs; storage provisioning and billing require separate approval.
 
 ## Production notes
