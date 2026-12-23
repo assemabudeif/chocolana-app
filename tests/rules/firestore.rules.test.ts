@@ -18,6 +18,9 @@ beforeAll(async () => {
     await setDoc(doc(db, "admins/admin2"), { active: false });
     await setDoc(doc(db, "settings/store"), { orderingOpen: true });
     await setDoc(doc(db, "categories/c1"), { active: true });
+    await setDoc(doc(db, "users/user1"), { displayName: "Customer" });
+    await setDoc(doc(db, "users/user1/addresses/address1"), { street: "Private" });
+    await setDoc(doc(db, "users/user1/deletionRequests/current"), { status: "pending" });
   });
 });
 afterAll(async () => { await env?.cleanup(); });
@@ -50,6 +53,16 @@ describe("firestore.rules", () => {
     await assertFails(setDoc(doc(db, "orders/new"), { status: "pending" }));
     await assertFails(setDoc(doc(db, "admins/other"), { active: true }));
     await assertFails(setDoc(doc(db, "idempotencyKeys/key"), { orderId: "o1" }));
+  });
+  it("customer data is server-only for owner, other users, admin and guest", async () => {
+    const clients = [env.unauthenticatedContext(), env.authenticatedContext("user1"), env.authenticatedContext("user2"), env.authenticatedContext("admin1")];
+    for (const ctx of clients) {
+      const db = ctx.firestore();
+      for (const path of ["users/user1", "users/user1/addresses/address1", "users/user1/deletionRequests/current"]) {
+        await assertFails(getDoc(doc(db, path)));
+        await assertFails(setDoc(doc(db, path), { role: "admin" }));
+      }
+    }
   });
   it("inactive admins cannot read orders, write products, or elevate themselves", async () => {
     const db = env.authenticatedContext("admin2").firestore();

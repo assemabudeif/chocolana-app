@@ -30,6 +30,13 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
     }
+    // Customer account records are private to authenticated server APIs.
+    match /users/{uid} {
+      allow read, write: if false;
+      match /{subdocument=**} {
+        allow read, write: if false;
+      }
+    }
     match /{document=**} {
       allow read, write: if false;
     }
