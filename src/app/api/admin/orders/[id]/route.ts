@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
-import { badRequest, errorResponse } from "@/lib/errors";
+import { ApiError, badRequest, errorResponse } from "@/lib/errors";
+import { db } from "@/lib/firebase-admin";
 import { updateOrderStatus } from "@/lib/orders";
 import type { OrderStatus } from "@/lib/types";
 
@@ -16,5 +17,28 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
     const result = await updateOrderStatus(id, body.status as OrderStatus);
     return Response.json({ order: result });
+  } catch (err) { return errorResponse(err); }
+}
+
+/** Allows admin cleanup ONLY for explicit test/demo orders (protecting real customer order history). */
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    await requireAdmin(req);
+    const { id } = await params;
+    const firestore = db();
+    const ref = firestore.collection("orders").doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) throw new ApiError(404, "ORDER_NOT_FOUND", "Order not found");
+    const data = snap.data()!;
+    const tags = Array.isArray(data.tags) ? data.tags : [];
+    const isTestOrder = data.isTest === true || tags.includes("test") || tags.includes("demo");
+    if (!isTestOrder) {
+      throw new ApiError(409, "REAL_ORDER_PROTECTED", "Only test or demo orders can be deleted");
+    }
+    await ref.delete();
+    if (typeof data.clientRequestId === "string" && data.clientRequestId) {
+      await firestore.collection("idempotencyKeys").doc(data.clientRequestId).delete().catch(() => {});
+    }
+    return Response.json({ deleted: true, id });
   } catch (err) { return errorResponse(err); }
 }

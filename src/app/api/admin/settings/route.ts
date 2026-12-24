@@ -29,7 +29,7 @@ export async function PATCH(req: Request) {
     if (body.whatsappPhone !== undefined) {
       patch.whatsappPhone = parseWhatsappPhoneInput(body.whatsappPhone);
     }
-    for (const f of ["orderingOpen", "pickupEnabled"] as const) {
+    for (const f of ["orderingOpen", "pickupEnabled", "demoMode"] as const) {
       if (body[f] !== undefined) {
         if (typeof body[f] !== "boolean") throw badRequest(`${f} must be boolean`);
         patch[f] = body[f];

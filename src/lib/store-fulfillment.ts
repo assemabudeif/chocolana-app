@@ -5,6 +5,7 @@ export interface StoreFulfillmentSettings {
   deliveryCityEn?: string;
   pickupEnabled: boolean;
   whatsappPhone?: string | null;
+  demoMode?: boolean;
 }
 
 export type FulfillmentCopyStatus = "loading" | "error" | "ready";

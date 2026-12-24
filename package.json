@@ -12,6 +12,7 @@
     "test:rules": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"vitest run tests/rules\"",
     "emulators": "firebase emulators:start --only firestore,auth --project demo-chocolana",
     "seed:emulator": "node scripts/seed-emulator.mjs",
+    "seed:demo-launch": "node scripts/seed-demo-launch.mjs",
     "test:api": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-api-emulator.mjs\"",
     "test:account-api": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-p1-independent.mjs\"",
     "test:admin": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-admin-e2e-emulator.mjs\"",

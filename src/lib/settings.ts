@@ -9,6 +9,7 @@ export interface StoreSettings {
   deliveryCityEn: string;
   pickupEnabled: boolean;
   whatsappPhone: string | null;
+  demoMode: boolean;
   currency: "EGP";
 }
 
@@ -59,6 +60,7 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     deliveryCityEn: DELIVERY_CITY_EN,
     pickupEnabled: s.pickupEnabled !== false,
     whatsappPhone: envPhone ?? normalizeWhatsappPhone(s.whatsappPhone),
+    demoMode: s.demoMode !== false,
     currency: "EGP",
   };
 }

@@ -57,7 +57,9 @@ function applyMerge(
 }
 
 vi.mock("@/lib/firebase-admin", () => {
+  let seq = 0;
   const docRef = (path: string) => ({
+    id: path.split("/").pop()!,
     path,
     async get() {
       if (fakeState.throwOnPaths.has(path) || (path.startsWith("rateLimits/") && fakeState.throwOnPaths.has("rateLimits/*"))) {
@@ -65,6 +67,7 @@ vi.mock("@/lib/firebase-admin", () => {
       }
       const data = fakeState.docs.get(path);
       return {
+        id: path.split("/").pop()!,
         exists: data !== undefined,
         data: () => (data ? { ...data } : undefined),
       };
@@ -76,12 +79,34 @@ vi.mock("@/lib/firebase-admin", () => {
       const prev = opts?.merge ? (fakeState.docs.get(path) ?? {}) : {};
       fakeState.docs.set(path, applyMerge(prev, data));
     },
+    async delete() {
+      fakeState.docs.delete(path);
+    },
   });
 
   const collectionRef = (name: string) => ({
-    doc: (id: string) => docRef(`${name}/${id}`),
-    where() {
-      return this;
+    doc: (id?: string) => docRef(`${name}/${id ?? `auto-${++seq}`}`),
+    where(field: string, _op: string, value: unknown) {
+      const prefix = `${name}/`;
+      return {
+        limit(n: number) {
+          return {
+            async get() {
+              const matched = Array.from(fakeState.docs.entries())
+                .filter(([k, d]) => k.startsWith(prefix) && d[field] === value)
+                .slice(0, n)
+                .map(([k, d]) => ({ id: k.slice(prefix.length), exists: true, data: () => ({ ...d }) }));
+              return { empty: matched.length === 0, docs: matched };
+            },
+          };
+        },
+        async get() {
+          const matched = Array.from(fakeState.docs.entries())
+            .filter(([k, d]) => k.startsWith(prefix) && d[field] === value)
+            .map(([k, d]) => ({ id: k.slice(prefix.length), exists: true, data: () => ({ ...d }) }));
+          return { empty: matched.length === 0, docs: matched };
+        },
+      };
     },
     orderBy() {
       return this;
@@ -113,6 +138,9 @@ vi.mock("@/lib/firebase-admin", () => {
             get: (ref: { get: () => Promise<unknown> }) => ref.get(),
             set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
               pending.push({ path: ref.path, data, merge: opts?.merge });
+            },
+            update: (ref: { path: string }, data: Record<string, unknown>) => {
+              pending.push({ path: ref.path, data, merge: true });
             },
           };
           const result = await fn(tx);
@@ -150,6 +178,10 @@ import { POST as rateLimitPost } from "@/app/api/auth/rate-limit/route";
 import { POST as receiptPost } from "@/app/api/orders/receipt/route";
 import { GET as publicSettingsGet } from "@/app/api/settings/route";
 import { GET as adminSettingsGet, PATCH as adminSettingsPatch } from "@/app/api/admin/settings/route";
+import { DELETE as adminProductDelete } from "@/app/api/admin/products/[id]/route";
+import { DELETE as adminCategoryDelete } from "@/app/api/admin/categories/[id]/route";
+import { DELETE as adminOrderDelete } from "@/app/api/admin/orders/[id]/route";
+import { POST as orderPost } from "@/app/api/orders/route";
 import { requireAdmin } from "@/lib/auth";
 import { optionalCustomer, requireCustomer } from "@/lib/customer-account";
 import { ApiError } from "@/lib/errors";
@@ -165,6 +197,7 @@ import {
 } from "@/lib/feature-flags";
 import { RATE_LIMIT_SCOPES, buildRateLimitBuckets, evaluateRateLimitWindow } from "@/lib/rate-limit";
 import { isWhatsappPlaceholderEnabled, normalizeWhatsappPhone, parseWhatsappPhoneInput } from "@/lib/settings";
+import { isDemoProduct } from "@/lib/site-seo";
 import {
   BACKUP_COLLECTIONS,
   BACKUP_EXCLUDED_COLLECTIONS,
@@ -176,6 +209,7 @@ import {
   assertEmulatorRestoreEnvironment,
   verifyBackupOrderIdempotencyPairing,
 } from "../../scripts/backup-restore.mjs";
+import { DEMO_LAUNCH_PRODUCTS } from "../../scripts/seed-demo-launch.mjs";
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
 
@@ -645,5 +679,161 @@ describe("P0 WhatsApp & backup script configuration", () => {
     expect(brokenPairing.ordersMissingKey).toEqual(["ord-1"]);
 
     expect(() => assertEmulatorRestoreEnvironment("prod-chocolana")).toThrow();
+  });
+
+  it("renders demoMode banner across SiteHeader, omits unready policy links, toggles demoMode in settings, and protects live orders from delete (#586/#588)", async () => {
+    const bannerOnHtml = renderToStaticMarkup(
+      createElement(SiteHeader, {
+        lang: "ar",
+        currentRoute: "storefront",
+        settingsStatus: "ready",
+        settings: { orderingOpen: true, pickupEnabled: true, deliveryFeePiasters: null, demoMode: true },
+        onToggleLanguage: () => {},
+      }),
+    );
+    expect(bannerOnHtml).toContain("المتجر في مرحلة التجهيز");
+
+    const bannerOffHtml = renderToStaticMarkup(
+      createElement(SiteHeader, {
+        lang: "ar",
+        currentRoute: "storefront",
+        settingsStatus: "ready",
+        settings: { orderingOpen: true, pickupEnabled: true, deliveryFeePiasters: null, demoMode: false },
+        onToggleLanguage: () => {},
+      }),
+    );
+    expect(bannerOffHtml).not.toContain("المتجر في مرحلة التجهيز");
+
+    const footerHtml = renderToStaticMarkup(
+      createElement(SiteFooter, { lang: "en", currentRoute: "storefront" }),
+    );
+    for (const forbidden of ["/privacy", "/terms", "/returns", "/shipping"]) {
+      expect(bannerOnHtml).not.toContain(forbidden);
+      expect(footerHtml).not.toContain(forbidden);
+    }
+
+    expect(DEMO_LAUNCH_PRODUCTS.every((p) => p.tags.includes("demo") && isDemoProduct(p))).toBe(true);
+
+    // Admin toggles demoMode off & deletes demo products/categories/test orders cleanly
+    const toggleRes = await adminSettingsPatch(
+      new Request("http://localhost/api/admin/settings", {
+        method: "PATCH",
+        headers: { authorization: "Bearer admin-token", "content-type": "application/json" },
+        body: JSON.stringify({ demoMode: false }),
+      }),
+    );
+    expect(toggleRes.status).toBe(200);
+    expect(((await toggleRes.json()) as { settings: { demoMode: boolean } }).settings.demoMode).toBe(false);
+
+    fakeState.docs.set("categories/cat-1", { nameAr: "قسم", nameEn: "Cat", slug: "cat", active: true });
+    fakeState.docs.set("products/prod-1", { nameAr: "منتج", nameEn: "Prod", categoryId: "cat-1", active: true });
+
+    const blockedCatDel = await adminCategoryDelete(
+      new Request("http://localhost/api/admin/categories/cat-1", {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: "cat-1" }) },
+    );
+    expect(blockedCatDel.status).toBe(409);
+
+    const prodDel = await adminProductDelete(
+      new Request("http://localhost/api/admin/products/prod-1", {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: "prod-1" }) },
+    );
+    expect(prodDel.status).toBe(200);
+
+    const catDel = await adminCategoryDelete(
+      new Request("http://localhost/api/admin/categories/cat-1", {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: "cat-1" }) },
+    );
+    expect(catDel.status).toBe(200);
+
+    fakeState.docs.set("orders/real-order", { orderNumber: "CH-REAL", status: "pending", isTest: false, tags: [] });
+    fakeState.docs.set("orders/test-order", { orderNumber: "CH-TEST", status: "pending", isTest: true, tags: ["test"], clientRequestId: "req-test" });
+    fakeState.docs.set("idempotencyKeys/req-test", { orderId: "test-order" });
+
+    const realDel = await adminOrderDelete(
+      new Request("http://localhost/api/admin/orders/real-order", {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: "real-order" }) },
+    );
+    expect(realDel.status).toBe(409);
+
+    const testDel = await adminOrderDelete(
+      new Request("http://localhost/api/admin/orders/test-order", {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: "test-order" }) },
+    );
+    expect(testDel.status).toBe(200);
+    expect(fakeState.docs.has("orders/test-order")).toBe(false);
+    expect(fakeState.docs.has("idempotencyKeys/req-test")).toBe(false);
+
+    // Server-authoritative test tagging + anti-spoofing (#591):
+    // 1) With demoMode ON, order placed on ordinary product is automatically server-tagged `test`
+    fakeState.docs.set("settings/store", { orderingOpen: true, pickupEnabled: true, demoMode: true });
+    fakeState.docs.set("categories/cat-live", { active: true, slug: "live-cat", nameAr: "قسم", nameEn: "Cat" });
+    fakeState.docs.set("products/prod-live", { sku: "L1", slug: "live-item", categoryId: "cat-live", active: true, stock: 5, pricePiasters: 5000, nameAr: "شوكولاتة", nameEn: "Chocolate", tags: [] });
+    const demoOrderRes = await orderPost(
+      new Request("http://localhost/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientRequestId: "11111111-1111-4111-8111-111111111191",
+          receiptToken: "22222222-2222-4222-8222-222222222191",
+          expectedTotalPiasters: 5000,
+          items: [{ productId: "prod-live", qty: 1 }],
+          fulfillment: "pickup",
+          paymentMethod: "cod",
+          customer: { name: "Smoke QA", phone: "01012345678" },
+        }),
+      }),
+    );
+    expect(demoOrderRes.status).toBe(201);
+    const demoOrderJson = (await demoOrderRes.json()) as { orderId: string };
+    expect(fakeState.docs.get(`orders/${demoOrderJson.orderId}`)?.isTest).toBe(true);
+    expect(fakeState.docs.get(`orders/${demoOrderJson.orderId}`)?.tags).toContain("test");
+
+    // 2) With demoMode OFF, client cannot spoof `isTest: true` or `tags: ["test"]`
+    fakeState.docs.set("settings/store", { orderingOpen: true, pickupEnabled: true, demoMode: false });
+    const liveSpoofRes = await orderPost(
+      new Request("http://localhost/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientRequestId: "11111111-1111-4111-8111-111111111192",
+          receiptToken: "22222222-2222-4222-8222-222222222192",
+          expectedTotalPiasters: 5000,
+          items: [{ productId: "prod-live", qty: 1 }],
+          fulfillment: "pickup",
+          paymentMethod: "cod",
+          customer: { name: "Buyer", phone: "01012345679" },
+          isTest: true,
+          tags: ["test"],
+        }),
+      }),
+    );
+    expect(liveSpoofRes.status).toBe(201);
+    const liveSpoofJson = (await liveSpoofRes.json()) as { orderId: string };
+    expect(fakeState.docs.get(`orders/${liveSpoofJson.orderId}`)?.isTest).toBeUndefined();
+    expect(fakeState.docs.get(`orders/${liveSpoofJson.orderId}`)?.tags).toBeUndefined();
+    const blockedSpoofDel = await adminOrderDelete(
+      new Request(`http://localhost/api/admin/orders/${liveSpoofJson.orderId}`, {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: liveSpoofJson.orderId }) },
+    );
+    expect(blockedSpoofDel.status).toBe(409);
   });
 });

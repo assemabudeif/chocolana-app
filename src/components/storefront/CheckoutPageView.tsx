@@ -82,6 +82,7 @@ const copy = {
     subtotal: "المجموع الفرعي",
     deliveryFee: "رسوم التوصيل",
     total: "الإجمالي",
+    demoCheckoutNotice: "تنبيه: المتجر في مرحلة التجهيز — المنتجات والأسعار المعروضة للتجربة، وأي طلب يُرسل الآن يُسجَّل كطلب اختبار.",
     cod: "الدفع نقداً عند التوصيل",
     cashOnPickup: "الدفع نقداً عند الاستلام من المحل",
     cashAtHandover: "الدفع نقداً عند التوصيل",
@@ -140,6 +141,7 @@ const copy = {
     subtotal: "Subtotal",
     deliveryFee: "Delivery fee",
     total: "Total",
+    demoCheckoutNotice: "Notice: Store is in setup mode — items and prices are for demo display, and orders placed now are recorded as test orders.",
     cod: "Pay in cash on delivery",
     cashOnPickup: "Pay in cash at store pickup",
     cashAtHandover: "Pay in cash on delivery",
@@ -763,6 +765,12 @@ export default function CheckoutPageView() {
                       </>
                     )}
                   </div>
+                )}
+
+                {settings && settings.demoMode !== false && (
+                  <p className={styles.notice} role="note">
+                    {t.demoCheckoutNotice}
+                  </p>
                 )}
 
                 <div className={styles.rowCard}>

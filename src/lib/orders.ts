@@ -100,6 +100,8 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
       return {ref,start,count};
     }));
     const lines: OrderLine[] = [];
+    // Server-authoritative test/demo tagging only (client payload can never spoof test classification).
+    const orderTagSet = new Set<string>(settings.demoMode !== false ? ["test"] : []);
     for (let idx = 0; idx < input.items.length; idx++) {
       const item = input.items[idx];
       const snap = await tx.get(productRefs[idx]);
@@ -109,6 +111,11 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
       const p = snap.data()!;
       if (isMockTaggedProduct(p.tags)) {
         throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Product ${item.productId} is unavailable`);
+      }
+      if (Array.isArray(p.tags)) {
+        for (const tag of p.tags) {
+          if (tag === "test" || tag === "demo") orderTagSet.add(tag);
+        }
       }
       if(typeof p.categoryId!=="string" || (await tx.get(firestore.collection("categories").doc(p.categoryId))).data()?.active!==true) throw new ApiError(409,"PRODUCT_UNAVAILABLE", "Product category is unavailable");
       if (!Number.isSafeInteger(p.stock) || p.stock < item.qty) {
@@ -128,11 +135,13 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
     lines.forEach((line, idx) => {
       tx.update(productRefs[idx], { stock: FieldValue.increment(-line.qty), updatedAt: now });
     });
+    const orderTags = Array.from(orderTagSet);
     tx.set(orderRef, {
       orderNumber: number, clientRequestId: input.clientRequestId, items: lines,
       ...totals, currency: "EGP", fulfillment: input.fulfillment, paymentMethod: input.paymentMethod,
       customer: input.customer, address: effectiveAddress ?? null,
       customerUid: customerUid ?? null,
+      ...(orderTags.length > 0 ? { tags: orderTags, isTest: orderTags.includes("test") || orderTags.includes("demo") } : {}),
       status: "pending", stockRestored: false, createdAt: now, updatedAt: now,
     });
     tx.set(idemRef, { orderId: orderRef.id, payloadHash, receiptTokenHash:digest(input.receiptToken), createdAt: now });

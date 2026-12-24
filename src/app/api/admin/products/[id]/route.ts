@@ -25,3 +25,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return Response.json({ product: serialize(doc.id, doc.data()) });
   } catch (err) { return errorResponse(err); }
 }
+
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    await requireAdmin(req);
+    const { id } = await params;
+    const ref = db().collection("products").doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) throw new ApiError(404, "PRODUCT_UNAVAILABLE", "Product not found");
+    await ref.delete();
+    return Response.json({ deleted: true, id });
+  } catch (err) { return errorResponse(err); }
+}

@@ -60,8 +60,18 @@ export function parseCreateOrder(body: unknown): CreateOrderInput {
       ...(typeof body.address.notes === "string" && body.address.notes.trim() ? { notes: body.address.notes.trim().slice(0, 500) } : {}),
     };
   }
-  // Client-sent prices are ignored; expectedTotalPiasters is only an acknowledgement precondition.
-  return { clientRequestId, receiptToken, expectedTotalPiasters, items, fulfillment: body.fulfillment, paymentMethod: "cod", customer, ...(address ? { address } : {}), ...(addressId ? { addressId } : {}) };
+  // Client-sent prices and test flags are ignored; expectedTotalPiasters is only an acknowledgement precondition.
+  return {
+    clientRequestId,
+    receiptToken,
+    expectedTotalPiasters,
+    items,
+    fulfillment: body.fulfillment,
+    paymentMethod: "cod",
+    customer,
+    ...(address ? { address } : {}),
+    ...(addressId ? { addressId } : {}),
+  };
 }
 
 export function computeTotals(lines: { unitPricePiasters: number; qty: number }[], deliveryFeePiasters: number) {
