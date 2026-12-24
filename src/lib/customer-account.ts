@@ -1,5 +1,5 @@
 import { ApiError, errorResponse } from './errors';
-import { requireFeatureFlag } from './feature-flags';
+import { getFeatureFlags, requireFeatureFlag } from './feature-flags';
 import { adminAuth, db } from './firebase-admin';
 import { enforceRateLimit } from './rate-limit';
 import { Timestamp, type DocumentData, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
@@ -13,24 +13,52 @@ export function accountJson(data: unknown, status=200) { return Response.json(da
 export function accountError(error:unknown) { const r=errorResponse(error);r.headers.set('Cache-Control','private, no-store');return r; }
 export async function requireCustomer(req: Request): Promise<CustomerIdentity> {
   await requireFeatureFlag('customerAccounts');
-  await enforceRateLimit('accountApi', req);
   const header=req.headers.get('authorization')??'';
-  const token=header.startsWith('Bearer ')?header.slice(7):'';
-  if(!token)throw new ApiError(401,'UNAUTHORIZED','Missing Bearer token');
+  const token=header.startsWith('Bearer ')?header.slice(7).trim():'';
+  if(!token){
+    await enforceRateLimit('accountAnon', req);
+    throw new ApiError(401,'UNAUTHORIZED','Missing Bearer token');
+  }
+  let identity: CustomerIdentity;
   try {
     const decoded=await adminAuth().verifyIdToken(token);
     if(!decoded.uid || decoded.uid.includes('/') || !decoded.email || decoded.firebase?.sign_in_provider==='anonymous') throw Error('Email account required');
-    return {uid:decoded.uid,email:decoded.email,emailVerified:decoded.email_verified===true,displayName:typeof decoded.name==='string'?decoded.name.trim().slice(0,80):''};
-  } catch { throw new ApiError(401,'UNAUTHORIZED','Invalid or expired token'); }
+    identity = {uid:decoded.uid,email:decoded.email,emailVerified:decoded.email_verified===true,displayName:typeof decoded.name==='string'?decoded.name.trim().slice(0,80):''};
+  } catch {
+    await enforceRateLimit('accountAnon', req);
+    throw new ApiError(401,'UNAUTHORIZED','Invalid or expired token');
+  }
+  await enforceRateLimit('accountApi', req, [`uid:${identity.uid}`], { subjectOnly: true });
+  return identity;
 }
 export async function optionalCustomer(req: Request): Promise<CustomerIdentity | null> {
   // Only a genuinely absent header means guest. A present-but-empty (or
-  // malformed) Authorization header must fail as 401, never downgrade to guest.
+  // malformed / invalid / expired) Authorization header must always fail as 401.
   if (!req.headers.has('authorization')) return null;
   const header = req.headers.get('authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Missing Bearer token');
-  return requireCustomer(req);
+  let identity: CustomerIdentity;
+  try {
+    const decoded = await adminAuth().verifyIdToken(token);
+    if (!decoded.uid || decoded.uid.includes('/') || !decoded.email || decoded.firebase?.sign_in_provider === 'anonymous') {
+      throw Error('Email account required');
+    }
+    identity = {
+      uid: decoded.uid,
+      email: decoded.email,
+      emailVerified: decoded.email_verified === true,
+      displayName: typeof decoded.name === 'string' ? decoded.name.trim().slice(0, 80) : '',
+    };
+  } catch {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Invalid or expired token');
+  }
+  const flags = await getFeatureFlags();
+  // When customerAccounts is killed OFF after verifying a real user token, gracefully
+  // proceed as guest (null) rather than failing checkout (#553 / #562).
+  if (!flags.customerAccounts) return null;
+  await enforceRateLimit('accountApi', req, [`uid:${identity.uid}`], { subjectOnly: true });
+  return identity;
 }
 function userRef(id:CustomerIdentity) { return db().collection('users').doc(id.uid); }
 function init(identity:CustomerIdentity,now:Timestamp) {return {displayName:identity.displayName,phone:null,createdAt:now,updatedAt:now};}

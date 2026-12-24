@@ -63,7 +63,7 @@ try{
  assert.equal(await p.evaluate(()=>localStorage.getItem("chocolana-favorites-guest")),null);await p.getByText(/skipped 1/i).waitFor();await waitForCart(p,"qa-one",1);pass("guest favorites merged, skipped item disclosed, cart preserved");
  await ready(p,"/checkout");await p.getByLabel("Delivery in Mallawi").check();await p.getByText("QA Home",{exact:true}).waitFor();await p.getByLabel("Full name").fill("QA A");await p.getByLabel("Mobile number").fill("01000001121");
  const aReq=p.waitForRequest(r=>r.url().endsWith("/api/orders") && r.method()==="POST");
- await btn(p,"Place order").click();const ar=await aReq;const ab=ar.postDataJSON();assert(hasAuth(ar));assert.equal(ab.addressId,"qa-home");assert(!("address" in ab));await p.getByRole("heading",{name:"Your order has been placed"}).waitFor();
+ await btn(p,"Place order").click();const ar=await aReq;const ab=ar.postDataJSON();assert(hasAuth(ar));assert.equal(ab.addressId,"qa-home");assert(!("address" in ab));await p.getByRole("heading",{name:"We've received your order!"}).waitFor();
  const linked=(await orders()).find(o=>o.customerUid===A.localId);assert(linked);assert.equal(linked.address.street,"QA Secret Street A");assert.equal(linked.totalPiasters,14500);
  pass("signed checkout uses Bearer and saved address only; real order saved");
  await ready(p,"/orders");await p.getByText(new RegExp(linked.orderNumber)).waitFor();await btn(p,"Order details").click();await p.getByText(/QA Secret Street A/).waitFor();pass("linked order list and detail");
@@ -77,14 +77,14 @@ try{
  await p.route("**/api/orders",async route=>{if(route.request().method()==="POST"){try{const req=route.request();const actual=await fetch(base+"/api/orders",{method:"POST",headers:{"Content-Type":"application/json",Authorization:req.headers().authorization},body:req.postData()});const body=await actual.json();resolvePost({status:actual.status,body});await release;await route.fulfill({status:actual.status,json:body})}catch(e){rejectPost(e);await route.abort().catch(()=>{})}}else await route.continue()});
  await btn(p,"Place order").click();const delayed=await realPost;assert.equal(delayed.status,201,JSON.stringify(delayed.body));
  const other=await ctx.newPage();other.setDefaultTimeout(18000);
- try{await logout(other);await login(other,A);await p.getByText(A.email,{exact:true}).waitFor();assert.notEqual(await p.getByLabel("Full name").inputValue(),"QA B");assert.notEqual(await p.getByLabel("Mobile number").inputValue(),"01000001122");releasePost();await p.unrouteAll({behavior:"wait"});assert.equal(await p.getByRole("heading",{name:"Your order has been placed"}).count(),0);
+ try{await logout(other);await login(other,A);await p.getByText(A.email,{exact:true}).waitFor();assert.notEqual(await p.getByLabel("Full name").inputValue(),"QA B");assert.notEqual(await p.getByLabel("Mobile number").inputValue(),"01000001122");releasePost();await p.unrouteAll({behavior:"wait"});assert.equal(await p.getByRole("heading",{name:"We've received your order!"}).count(),0);
  // Re-enter B; recovery remains scoped to its own attempt and must not duplicate the order.
- await logout(other);await login(other,B);await p.getByText(B.email,{exact:true}).waitFor();await btn(p,"Check previous order status").click();await p.getByRole("heading",{name:"Your order has been placed"}).waitFor();assert.equal((await orders()).filter(o=>o.id===delayed.body.orderId).length,1);
+ await logout(other);await login(other,B);await p.getByText(B.email,{exact:true}).waitFor();await btn(p,"Check previous order status").click();await p.getByRole("heading",{name:"We've received your order!"}).waitFor();assert.equal((await orders()).filter(o=>o.id===delayed.body.orderId).length,1);
  pass("delayed account order response cannot leak after cross-tab auth switch; original owner can recover");
  }finally{releasePost();await p.unroute("**/api/orders").catch(()=>{});await other.close();}
  await logout(p);await add(p,"qa-two");await waitForCart(p,"qa-two",1);await ready(p,"/checkout");await p.getByLabel("Full name").fill("Guest QA");await p.getByLabel("Mobile number").fill("01000001123");
  const gReq=p.waitForRequest(r=>r.url().endsWith("/api/orders")&&r.method()==="POST");
- await btn(p,"Place order").click();const gr=await gReq;assert(!hasAuth(gr));const gb=gr.postDataJSON();assert(!("address" in gb));assert(!("addressId" in gb));await p.getByRole("heading",{name:"Your order has been placed"}).waitFor();assert((await orders()).some(o=>o.customerUid===null));pass("guest COD pickup omits Authorization/address fields");
+ await btn(p,"Place order").click();const gr=await gReq;assert(!hasAuth(gr));const gb=gr.postDataJSON();assert(!("address" in gb));assert(!("addressId" in gb));await p.getByRole("heading",{name:"We've received your order!"}).waitFor();assert((await orders()).some(o=>o.customerUid===null));pass("guest COD pickup omits Authorization/address fields");
  await add(p,"qa-one");await ready(p,"/checkout");await p.getByLabel("Full name").fill("Guest Recovery");await p.getByLabel("Mobile number").fill("01000001124");
  const before=(await orders()).length;const stockBefore=(await db.collection("products").doc("qa-one").get()).data().stock;
  let resolveInterrupted,rejectInterrupted;
@@ -95,8 +95,8 @@ try{
  await p.unroute("**/api/orders");await p.unroute("**/api/orders/receipt");
  await ready(p,"/orders");await btn(p,"Check your last guest order receipt").click();await p.getByText(new RegExp(interruption.body.orderNumber)).waitFor();pass("guest order receipt resolves from Orders page");
  await ready(p,"/checkout");await p.reload();
- if(!(await p.getByRole("heading",{name:"Your order has been placed"}).isVisible())){await btn(p,"Check previous order status").click()}
- await p.getByRole("heading",{name:"Your order has been placed"}).waitFor();assert.equal((await orders()).length,before+1);assert.equal((await db.collection("products").doc("qa-one").get()).data().stock,stockBefore-1);pass("lost response recovery after reload; exactly one order and stock decrement");
+ if(!(await p.getByRole("heading",{name:"We've received your order!"}).isVisible())){await btn(p,"Check previous order status").click()}
+ await p.getByRole("heading",{name:"We've received your order!"}).waitFor();assert.equal((await orders()).length,before+1);assert.equal((await db.collection("products").doc("qa-one").get()).data().stock,stockBefore-1);pass("lost response recovery after reload; exactly one order and stock decrement");
  const beforeMock=(await db.collection("products").doc("qa-mock").get()).data().stock;
  const mockRes=await fetch(base+"/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clientRequestId:randomUUID(),receiptToken:randomUUID(),expectedTotalPiasters:12300,items:[{productId:"qa-mock",qty:1}],fulfillment:"pickup",paymentMethod:"cod",customer:{name:"QA Mock",phone:"01000001125"}})});
  assert.equal(mockRes.status,409);assert.equal((await mockRes.json()).error.code,"PRODUCT_UNAVAILABLE");assert.equal((await db.collection("products").doc("qa-mock").get()).data().stock,beforeMock);pass("direct mock-only POST denied without stock mutation");

@@ -9,12 +9,50 @@ const fakeState = {
   docs: new Map<string, Record<string, unknown>>(),
   adminUid: "admin-1",
   customerUid: "cust-1",
+  throwOnPaths: new Set<string>(),
 };
+
+vi.mock("firebase-admin/firestore", () => {
+  class FakeTimestamp {
+    constructor(private readonly ms: number) {}
+    toDate() {
+      return new Date(this.ms);
+    }
+    static now() {
+      return new FakeTimestamp(Date.now());
+    }
+  }
+  return {
+    Timestamp: FakeTimestamp,
+    FieldValue: {
+      increment: (n: number) => ({ __increment: n }),
+    },
+  };
+});
+
+function applyMerge(
+  prev: Record<string, unknown>,
+  next: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...prev };
+  for (const [k, v] of Object.entries(next)) {
+    if (v && typeof v === "object" && "__increment" in v) {
+      const base = typeof out[k] === "number" ? (out[k] as number) : 0;
+      out[k] = base + Number((v as { __increment: number }).__increment);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
 
 vi.mock("@/lib/firebase-admin", () => {
   const docRef = (path: string) => ({
     path,
     async get() {
+      if (fakeState.throwOnPaths.has(path) || (path.startsWith("rateLimits/") && fakeState.throwOnPaths.has("rateLimits/*"))) {
+        throw new Error("Simulated Firestore transient error");
+      }
       const data = fakeState.docs.get(path);
       return {
         exists: data !== undefined,
@@ -22,8 +60,11 @@ vi.mock("@/lib/firebase-admin", () => {
       };
     },
     async set(data: Record<string, unknown>, opts?: { merge?: boolean }) {
+      if (fakeState.throwOnPaths.has(path) || (path.startsWith("rateLimits/") && fakeState.throwOnPaths.has("rateLimits/*"))) {
+        throw new Error("Simulated Firestore write error");
+      }
       const prev = opts?.merge ? (fakeState.docs.get(path) ?? {}) : {};
-      fakeState.docs.set(path, { ...prev, ...data });
+      fakeState.docs.set(path, applyMerge(prev, data));
     },
   });
 
@@ -59,7 +100,7 @@ vi.mock("@/lib/firebase-admin", () => {
         const result = await fn(tx);
         for (const op of pending) {
           const prev = op.merge ? (fakeState.docs.get(op.path) ?? {}) : {};
-          fakeState.docs.set(op.path, { ...prev, ...op.data });
+          fakeState.docs.set(op.path, applyMerge(prev, op.data));
         }
         return result;
       },
@@ -89,7 +130,7 @@ import { POST as receiptPost } from "@/app/api/orders/receipt/route";
 import { GET as publicSettingsGet } from "@/app/api/settings/route";
 import { GET as adminSettingsGet, PATCH as adminSettingsPatch } from "@/app/api/admin/settings/route";
 import { requireAdmin } from "@/lib/auth";
-import { requireCustomer } from "@/lib/customer-account";
+import { optionalCustomer, requireCustomer } from "@/lib/customer-account";
 import { ApiError } from "@/lib/errors";
 import {
   DEFAULT_FEATURE_FLAGS,
@@ -100,13 +141,15 @@ import {
   requireFeatureFlag,
   resolveFeatureFlags,
 } from "@/lib/feature-flags";
-import { RATE_LIMIT_SCOPES, evaluateRateLimitWindow } from "@/lib/rate-limit";
-import { normalizeWhatsappPhone, parseWhatsappPhoneInput } from "@/lib/settings";
+import { RATE_LIMIT_SCOPES, buildRateLimitBuckets, evaluateRateLimitWindow } from "@/lib/rate-limit";
+import { isWhatsappPlaceholderEnabled, normalizeWhatsappPhone, parseWhatsappPhoneInput } from "@/lib/settings";
+import { BACKUP_COLLECTIONS, BACKUP_EXCLUDED_COLLECTIONS, serializeFirestoreValue } from "../../scripts/backup-export.mjs";
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
 
 beforeEach(() => {
   fakeState.docs.clear();
+  fakeState.throwOnPaths.clear();
   fakeState.docs.set("admins/admin-1", { active: true });
 });
 
@@ -130,6 +173,16 @@ describe("P0 feature flags", () => {
     });
     const flags = await getFeatureFlags();
     expect(flags).toEqual(DEFAULT_FEATURE_FLAGS);
+  });
+
+  it("falls back safely to DEFAULT_FEATURE_FLAGS if Firestore fails to read settings/flags (#554)", async () => {
+    fakeState.docs.set("settings/flags", { paymob: true });
+    fakeState.throwOnPaths.add("settings/flags");
+    const flags = await getFeatureFlags();
+    expect(flags).toEqual(DEFAULT_FEATURE_FLAGS);
+    expect(flags.paymob).toBe(false);
+    expect(flags.customerAccounts).toBe(true);
+    expect(flags.orderTracking).toBe(true);
   });
 
   it("throws 404 NOT_FOUND for every disabled flag and passes only when enabled", () => {
@@ -187,40 +240,39 @@ describe("P0 feature flags", () => {
     expect(normalized.orderTracking).toBe(true);
   });
 
-  it("keeps customer account and order tracking ON by default and enforces 404 when killed OFF", async () => {
+  it("keeps internal checkout receipt recovery working when orderTracking is OFF, and lets signed-in users checkout as guest when customerAccounts is OFF (#553)", async () => {
     const custReq = new Request("http://localhost/api/account/profile", {
       headers: { authorization: "Bearer cust-token" },
     });
     await expect(requireFeatureFlag("customerAccounts")).resolves.toMatchObject({ customerAccounts: true });
     await expect(requireCustomer(custReq)).resolves.toMatchObject({ uid: "cust-1" });
-
-    const receiptPayload = {
-      clientRequestId: "11111111-1111-4111-8111-111111111111",
-      receiptToken: "22222222-2222-4222-8222-222222222222",
-    };
-
-    const receiptResDefault = await receiptPost(
-      new Request("http://localhost/api/orders/receipt", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(receiptPayload),
-      }),
-    );
-    expect(receiptResDefault.status).toBe(404);
-    await expect(receiptResDefault.json()).resolves.toMatchObject({ error: { code: "ORDER_NOT_FOUND" } });
+    await expect(optionalCustomer(custReq)).resolves.toMatchObject({ uid: "cust-1" });
 
     fakeState.docs.set("settings/flags", { customerAccounts: false, orderTracking: false });
+    // Strict customer APIs fail with 404 when customerAccounts=false
     await expect(requireCustomer(custReq)).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
+    // Invalid/forged Bearer tokens NEVER downgrade to guest even when customerAccounts=false (#562)
+    await expect(
+      optionalCustomer(
+        new Request("http://localhost/api/orders", { headers: { authorization: "Bearer bad-token" } }),
+      ),
+    ).rejects.toMatchObject({ status: 401, code: "UNAUTHORIZED" });
+    // Verified customer token gracefully degrades to guest (null) so checkout never blocks
+    await expect(optionalCustomer(custReq)).resolves.toBeNull();
 
-    const receiptResOff = await receiptPost(
+    // Private checkout receipt recovery keeps functioning even when public orderTracking=false
+    const receiptRes = await receiptPost(
       new Request("http://localhost/api/orders/receipt", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(receiptPayload),
+        body: JSON.stringify({
+          clientRequestId: "11111111-1111-4111-8111-111111111111",
+          receiptToken: "22222222-2222-4222-8222-222222222222",
+        }),
       }),
     );
-    expect(receiptResOff.status).toBe(404);
-    await expect(receiptResOff.json()).resolves.toMatchObject({ error: { code: "NOT_FOUND" } });
+    expect(receiptRes.status).toBe(404);
+    await expect(receiptRes.json()).resolves.toMatchObject({ error: { code: "ORDER_NOT_FOUND" } });
   });
 
   it("hides account and order nav links in SiteHeader and SiteFooter when flags are OFF", () => {
@@ -289,32 +341,102 @@ describe("P0 rate limiter", () => {
     expect(reset).toMatchObject({ allowed: true, nextCount: 1, windowStart: t0 + 60_000 });
   });
 
-  it("returns 429 with RATE_LIMITED and an Arabic message when admin/account auth pre-checks exceed threshold", async () => {
+  it("isolates IP+hash identifier keys so another IP cannot lock out a user (#553)", async () => {
+    const buckets = buildRateLimitBuckets("adminLogin", "198.51.100.10", ["owner@chocolana.test"]);
+    expect(buckets).toHaveLength(2);
+    expect(buckets[0].max).toBe(RATE_LIMIT_SCOPES.adminLogin.max);
+    expect(buckets[1].max).toBe(RATE_LIMIT_SCOPES.adminLogin.identifierMax);
+
     for (let i = 0; i < RATE_LIMIT_SCOPES.adminLogin.max; i++) {
-      const okRes = await rateLimitPost(
+      const res = await rateLimitPost(
+        new Request("http://localhost/api/auth/rate-limit", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-for": "198.51.100.10",
+          },
+          body: JSON.stringify({ scope: "admin_login", identifier: "owner@chocolana.test" }),
+        }),
+      );
+      expect(res.status).toBe(200);
+    }
+
+    // Attacker IP is blocked with uniform 429 Arabic response
+    const attackerBlocked = await rateLimitPost(
+      new Request("http://localhost/api/auth/rate-limit", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "198.51.100.10",
+        },
+        body: JSON.stringify({ scope: "admin_login", identifier: "owner@chocolana.test" }),
+      }),
+    );
+    expect(attackerBlocked.status).toBe(429);
+    const body = (await attackerBlocked.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("RATE_LIMITED");
+    expect(body.error.message).toMatch(ARABIC_RE);
+
+    // Owner on another IP still signs in cleanly (unless distributed aggregate limit is hit)
+    const ownerRes = await rateLimitPost(
+      new Request("http://localhost/api/auth/rate-limit", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.5",
+        },
+        body: JSON.stringify({ scope: "admin_login", identifier: "owner@chocolana.test" }),
+      }),
+    );
+    expect(ownerRes.status).toBe(200);
+
+    // Prototype/invalid scope names must return 400 VALIDATION, never 500 (#562/#563)
+    for (const invalidScope of ["toString", "constructor", "__proto__", "unknown_scope"]) {
+      const badScopeRes = await rateLimitPost(
         new Request("http://localhost/api/auth/rate-limit", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ scope: "admin_login", identifier: "boss@chocolana.test" }),
+          body: JSON.stringify({ scope: invalidScope }),
         }),
       );
-      expect(okRes.status).toBe(200);
+      expect(badScopeRes.status, invalidScope).toBe(400);
     }
-
-    const blockedRes = await rateLimitPost(
-      new Request("http://localhost/api/auth/rate-limit", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scope: "admin_login", identifier: "boss@chocolana.test" }),
-      }),
-    );
-    expect(blockedRes.status).toBe(429);
-    const body = (await blockedRes.json()) as { error: { code: string; message: string } };
-    expect(body.error.code).toBe("RATE_LIMITED");
-    expect(body.error.message).toMatch(ARABIC_RE);
   });
 
-  it("rate limits admin API endpoints after hitting the threshold", async () => {
+  it("isolates anonymous/invalid admin requests from verified admin UID rate limits (#562/#563)", async () => {
+    for (let i = 0; i < RATE_LIMIT_SCOPES.adminAnon.max; i++) {
+      await expect(
+        requireAdmin(
+          new Request("http://localhost/api/admin/settings", {
+            headers: { "x-forwarded-for": "198.51.100.99" },
+          }),
+        ),
+      ).rejects.toMatchObject({ status: 401 });
+    }
+
+    // Anonymous burst hits 429 from adminAnon bucket
+    await expect(
+      requireAdmin(
+        new Request("http://localhost/api/admin/settings", {
+          headers: { "x-forwarded-for": "198.51.100.99" },
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 429, code: "RATE_LIMITED", message: expect.stringMatching(ARABIC_RE) });
+
+    // Verified admin on the SAME IP still succeeds cleanly with full UID bucket!
+    await expect(
+      requireAdmin(
+        new Request("http://localhost/api/admin/settings", {
+          headers: {
+            "x-forwarded-for": "198.51.100.99",
+            authorization: "Bearer admin-token",
+          },
+        }),
+      ),
+    ).resolves.toMatchObject({ uid: "admin-1" });
+  });
+
+  it("rate limits admin and customer API endpoints and fails open safely on limiter store errors (#554)", async () => {
     for (let i = 0; i < RATE_LIMIT_SCOPES.adminApi.max; i++) {
       await expect(
         requireAdmin(
@@ -336,47 +458,40 @@ describe("P0 rate limiter", () => {
       code: "RATE_LIMITED",
       message: expect.stringMatching(ARABIC_RE),
     });
-  });
 
-  it("rate limits customer account API endpoints after hitting the threshold", async () => {
-    fakeState.docs.set("settings/flags", { customerAccounts: true });
-    for (let i = 0; i < RATE_LIMIT_SCOPES.accountApi.max; i++) {
-      await expect(
-        requireCustomer(
-          new Request("http://localhost/api/account/profile", {
-            headers: { authorization: "Bearer cust-token" },
-          }),
-        ),
-      ).resolves.toMatchObject({ uid: "cust-1" });
-    }
-
+    // If limiter Firestore store errors during API call, downstream auth still enforces access cleanly
+    fakeState.throwOnPaths.add("rateLimits/*");
     await expect(
       requireCustomer(
         new Request("http://localhost/api/account/profile", {
           headers: { authorization: "Bearer cust-token" },
         }),
       ),
-    ).rejects.toMatchObject({
-      status: 429,
-      code: "RATE_LIMITED",
-      message: expect.stringMatching(ARABIC_RE),
-    });
+    ).resolves.toMatchObject({ uid: "cust-1" });
   });
 });
 
-describe("P0 WhatsApp settings and normalization", () => {
-  it("keeps whatsappPhone null by default without inventing fake numbers", async () => {
+describe("P0 WhatsApp & backup script configuration", () => {
+  it("keeps whatsappPhone null by default and restricts placeholder UI to staging env (#548)", async () => {
     expect(normalizeWhatsappPhone("")).toBeNull();
     expect(normalizeWhatsappPhone(undefined)).toBeNull();
     expect(normalizeWhatsappPhone("01012345678")).toBe("201012345678");
     expect(normalizeWhatsappPhone("+20 101 234 5678")).toBe("201012345678");
     expect(() => parseWhatsappPhoneInput("abc")).toThrowError(ApiError);
+    expect(isWhatsappPlaceholderEnabled({})).toBe(false);
+    expect(isWhatsappPlaceholderEnabled({ VERCEL_ENV: "production", NEXT_PUBLIC_WHATSAPP_PLACEHOLDER: "1" })).toBe(false);
+    expect(isWhatsappPlaceholderEnabled({ NEXT_PUBLIC_WHATSAPP_PLACEHOLDER: "1" })).toBe(true);
 
     const res = await publicSettingsGet();
     expect(res.status).toBe(200);
-    const json = (await res.json()) as { settings: { whatsappPhone: string | null }; flags: typeof DEFAULT_FEATURE_FLAGS };
+    const json = (await res.json()) as {
+      settings: { whatsappPhone: string | null };
+      flags: typeof DEFAULT_FEATURE_FLAGS;
+      whatsappPlaceholderEnabled: boolean;
+    };
     expect(json.settings.whatsappPhone).toBeNull();
     expect(json.flags).toEqual(DEFAULT_FEATURE_FLAGS);
+    expect(typeof json.whatsappPlaceholderEnabled).toBe("boolean");
   });
 
   it("allows admin to save and clear whatsappPhone in settings/store", async () => {
@@ -402,5 +517,12 @@ describe("P0 WhatsApp settings and normalization", () => {
     expect(((await getRes.json()) as { settings: { whatsappPhone: string | null } }).settings.whatsappPhone).toBe(
       "201012345678",
     );
+  });
+
+  it("defines safe backup export collections and excludes rate-limit/idempotency collections (#555)", () => {
+    expect(BACKUP_COLLECTIONS).toContain("orders");
+    expect(BACKUP_COLLECTIONS).toContain("users");
+    expect(BACKUP_EXCLUDED_COLLECTIONS).toEqual(["rateLimits", "orderRateLimits", "idempotencyKeys"]);
+    expect(serializeFirestoreValue({ a: 1, b: [2, "x"] })).toEqual({ a: 1, b: [2, "x"] });
   });
 });

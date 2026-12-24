@@ -1,7 +1,7 @@
 .page {
   min-height: 100vh;
-  background: var(--bg, #fff8f6);
-  color: var(--ink, #3a0f14);
+  background: var(--bg, #fff6f7);
+  color: var(--ink, #3e1f16);
   font-family: var(--body-font, system-ui, sans-serif);
   display: flex;
   flex-direction: column;
@@ -44,7 +44,7 @@
 }
 
 .breadcrumb a:hover {
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   text-decoration: underline;
 }
 
@@ -107,26 +107,26 @@
 
 .soldPill {
   background: var(--surface-soft, #fdeef2);
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
 }
 
 .demoPill {
-  background: var(--bg, #fff8f6);
-  color: var(--ink, #3a0f14);
+  background: var(--bg, #fff6f7);
+  color: var(--ink, #3e1f16);
   border: 1px solid rgba(200, 169, 106, 0.7);
 }
 
 .title {
   font-family: var(--display-font, serif);
   font-size: clamp(1.6rem, 3vw, 2.3rem);
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   margin: 0 0 10px;
 }
 
 .price {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   margin: 0 0 14px;
 }
 
@@ -161,14 +161,14 @@
 }
 
 .primaryBtn {
-  background: var(--accent, #b33a54);
+  background: var(--accent, #b8355e);
   color: #ffffff !important;
-  border: 1px solid var(--accent, #b33a54);
+  border: 1px solid var(--accent, #b8355e);
 }
 
 .primaryBtn:hover:not(:disabled) {
-  background: var(--accent-deep, #8f2940);
-  border-color: var(--accent-deep, #8f2940);
+  background: var(--accent-deep, #8e2447);
+  border-color: var(--accent-deep, #8e2447);
 }
 
 .primaryBtn:disabled {
@@ -178,13 +178,13 @@
 
 .secondaryBtn {
   background: #ffffff;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   border: 1px solid rgba(58, 15, 20, 0.2);
 }
 
 .secondaryBtn:hover {
   background: var(--surface-soft, #fdeef2);
-  border-color: var(--accent, #b33a54);
+  border-color: var(--accent, #b8355e);
 }
 
 .notice,
@@ -195,15 +195,15 @@
 }
 
 .notice {
-  background: var(--bg, #fff8f6);
+  background: var(--bg, #fff6f7);
   border: 1px solid rgba(200, 169, 106, 0.5);
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
 }
 
 .alert {
   background: var(--surface-soft, #fdeef2);
   border: 1px solid var(--border-rose, rgba(203, 117, 132, 0.4));
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
 }
 
 .qtyControls {
@@ -213,12 +213,12 @@
 }
 
 .qtyControls button {
-  width: 34px;
-  height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 9px;
-  border: 1px solid var(--border, rgba(58, 15, 20, 0.14));
+  border: 1px solid var(--border, rgba(62, 31, 22, 0.14));
   background: #ffffff;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   font-weight: 700;
   cursor: pointer;
 }
@@ -239,7 +239,7 @@
 .detailQtyLabel {
   font-weight: 700;
   font-size: 0.92rem;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
 }
 
 .cartItemLead {
@@ -260,7 +260,7 @@
   overflow: hidden;
   display: grid;
   place-items: center;
-  color: var(--accent, #b33a54);
+  color: var(--accent, #b8355e);
   font-size: 1.25rem;
 }
 
@@ -282,7 +282,7 @@
   margin: 0;
   font-size: 0.74rem;
   font-weight: 700;
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
 }
 
 .cardDesc {
@@ -303,7 +303,7 @@
   border-radius: 12px;
   border: 1px solid rgba(58, 15, 20, 0.2);
   background: #ffffff;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
@@ -324,7 +324,7 @@
   padding: 14px 16px;
   border-radius: 16px;
   border: 1px solid var(--border, rgba(58, 15, 20, 0.11));
-  background: var(--bg, #fff8f6);
+  background: var(--bg, #fff6f7);
 }
 
 .formGrid {
@@ -352,7 +352,7 @@
   border-radius: 12px;
   border: 1px solid rgba(58, 15, 20, 0.2);
   background: #ffffff;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   font: inherit;
 }
 
@@ -380,11 +380,11 @@
   height: 18px;
   min-height: 18px;
   margin: 0;
-  accent-color: var(--accent, #b33a54);
+  accent-color: var(--accent, #b8355e);
 }
 
 .radioCard[data-selected="true"] {
-  border-color: var(--accent, #b33a54);
+  border-color: var(--accent, #b8355e);
   background: var(--surface-soft, #fdeef2);
 }
 

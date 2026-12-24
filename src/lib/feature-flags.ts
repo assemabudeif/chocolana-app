@@ -63,8 +63,13 @@ export function assertFeatureFlag(flags: FeatureFlags, key: FeatureFlagKey): voi
 }
 
 export async function getFeatureFlags(): Promise<FeatureFlags> {
-  const snap = await db().collection("settings").doc("flags").get();
-  return resolveFeatureFlags(snap.data() as Record<string, unknown> | undefined);
+  try {
+    const snap = await db().collection("settings").doc("flags").get();
+    return resolveFeatureFlags(snap.data() as Record<string, unknown> | undefined);
+  } catch (err) {
+    console.error("Failed to read settings/flags from Firestore; falling back to defaults", err);
+    return resolveFeatureFlags(undefined);
+  }
 }
 
 export async function requireFeatureFlag(key: FeatureFlagKey): Promise<FeatureFlags> {

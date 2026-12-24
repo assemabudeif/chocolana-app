@@ -273,24 +273,29 @@ export function formatMoney(lang: Lang, piasters: number): string {
   return `${formatted} ${lang === "ar" ? "ج.م" : "EGP"}`;
 }
 
-export function localizeOrderStatus(lang: Lang, status: string): string {
+export function localizeOrderStatus(
+  lang: Lang,
+  status: string,
+  fulfillment?: string,
+): string {
   const ar: Record<string, string> = {
-    pending: "قيد المراجعة",
-    confirmed: "تم التأكيد",
-    preparing: "جاري التجهيز",
-    out_for_delivery: "في الطريق إليك",
-    delivered: "تم التسليم",
-    cancelled: "ملغي",
+    pending: "مستني التأكيد",
+    confirmed: "اتأكد الطلب",
+    preparing: "بنجهّز طلبك",
+    out_for_delivery: "خرج للتوصيل",
+    delivered: fulfillment === "pickup" ? "تم الاستلام" : "تم التوصيل",
+    cancelled: "اتلغى الطلب",
   };
   const en: Record<string, string> = {
-    pending: "Pending",
-    confirmed: "Confirmed",
-    preparing: "Preparing",
+    pending: "Awaiting confirmation",
+    confirmed: "Order confirmed",
+    preparing: "Preparing your order",
     out_for_delivery: "Out for delivery",
-    delivered: "Delivered",
-    cancelled: "Cancelled",
+    delivered: fulfillment === "pickup" ? "Picked up" : "Delivered",
+    cancelled: "Order cancelled",
   };
-  return (lang === "ar" ? ar : en)[status] ?? status;
+  const map = lang === "ar" ? ar : en;
+  return map[status] ?? (lang === "ar" ? "جارٍ تحديث الحالة" : "Status updating");
 }
 
 /**

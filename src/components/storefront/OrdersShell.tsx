@@ -340,7 +340,7 @@ export default function OrdersShell() {
                           {t.orderNo} #{order.orderNumber}
                         </strong>
                         <div>
-                          <span className={styles.demoPill}>{localizeOrderStatus(lang, order.status)}</span>{" "}
+                          <span className={styles.demoPill}>{localizeOrderStatus(lang, order.status, order.fulfillment)}</span>{" "}
                           <span>
                             {order.fulfillment === "pickup" ? t.pickup : t.delivery} · {t.itemsLabel}{" "}
                             {formatCountForLang(order.itemCount, lang)} · {t.totalLabel}{" "}

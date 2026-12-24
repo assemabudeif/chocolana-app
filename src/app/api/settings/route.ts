@@ -1,6 +1,6 @@
 import { errorResponse } from "@/lib/errors";
 import { getFeatureFlags } from "@/lib/feature-flags";
-import { getStoreSettings } from "@/lib/settings";
+import { getStoreSettings, isWhatsappPlaceholderEnabled } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +9,10 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const [settings, flags] = await Promise.all([getStoreSettings(), getFeatureFlags()]);
-    return Response.json({ settings, flags });
+    return Response.json({
+      settings,
+      flags,
+      whatsappPlaceholderEnabled: isWhatsappPlaceholderEnabled(),
+    });
   } catch (err) { return errorResponse(err); }
 }

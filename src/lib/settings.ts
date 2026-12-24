@@ -12,6 +12,15 @@ export interface StoreSettings {
   currency: "EGP";
 }
 
+export function isWhatsappPlaceholderEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.VERCEL_ENV === "production") return false;
+  const raw = env.NEXT_PUBLIC_WHATSAPP_PLACEHOLDER ?? env.WHATSAPP_PLACEHOLDER;
+  if (raw === undefined) return false;
+  return ["1", "true", "yes", "on"].includes(raw.trim().toLowerCase());
+}
+
 export function normalizeWhatsappPhone(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();

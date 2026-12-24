@@ -28,10 +28,15 @@ function WhatsAppIcon() {
   );
 }
 
+const CLIENT_PLACEHOLDER_ENV = ["1", "true", "yes", "on"].includes(
+  (process.env.NEXT_PUBLIC_WHATSAPP_PLACEHOLDER ?? "").trim().toLowerCase(),
+);
+
 export default function FloatingWhatsApp() {
   const pathname = usePathname();
   const [lang, setLang] = useState<Lang>("ar");
   const [whatsappPhone, setWhatsappPhone] = useState<string | null>(null);
+  const [placeholderEnabled, setPlaceholderEnabled] = useState(CLIENT_PLACEHOLDER_ENV);
   const [loaded, setLoaded] = useState(false);
   const [showNotice, setShowNotice] = useState(false);
 
@@ -51,12 +56,22 @@ export default function FloatingWhatsApp() {
     let active = true;
     fetch("/api/settings", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { settings?: { whatsappPhone?: unknown } } | null) => {
-        if (!active) return;
-        const phone = data?.settings?.whatsappPhone;
-        setWhatsappPhone(typeof phone === "string" && phone.trim() ? phone.trim() : null);
-        setLoaded(true);
-      })
+      .then(
+        (
+          data: {
+            settings?: { whatsappPhone?: unknown };
+            whatsappPlaceholderEnabled?: unknown;
+          } | null,
+        ) => {
+          if (!active) return;
+          const phone = data?.settings?.whatsappPhone;
+          setWhatsappPhone(typeof phone === "string" && phone.trim() ? phone.trim() : null);
+          if (typeof data?.whatsappPlaceholderEnabled === "boolean") {
+            setPlaceholderEnabled(data.whatsappPlaceholderEnabled);
+          }
+          setLoaded(true);
+        },
+      )
       .catch(() => {
         if (active) setLoaded(true);
       });
@@ -66,6 +81,11 @@ export default function FloatingWhatsApp() {
   }, [pathname]);
 
   if (pathname?.startsWith("/admin") || !loaded) {
+    return null;
+  }
+
+  // Hide completely when whatsappPhone is unset outside explicitly enabled staging environments.
+  if (!whatsappPhone && !placeholderEnabled) {
     return null;
   }
 

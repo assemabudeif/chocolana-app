@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { User } from "firebase/auth";
 import SiteFooter from "@/components/shared/SiteFooter";
@@ -18,6 +18,7 @@ import {
   formatLocalizedDocumentTitle,
   formatMoney,
   isMockOnlyProduct,
+  localizeOrderStatus,
   observeCustomerAuth,
   readStoredCart,
   readStoredLang,
@@ -81,9 +82,11 @@ const copy = {
     subtotal: "المجموع الفرعي",
     deliveryFee: "رسوم التوصيل",
     total: "الإجمالي",
-    cod: "الدفع عند الاستلام",
-    cashOnPickup: "الدفع عند الاستلام",
-    cashAtHandover: "الدفع عند الاستلام",
+    cod: "الدفع نقداً عند التوصيل",
+    cashOnPickup: "الدفع نقداً عند الاستلام من المحل",
+    cashAtHandover: "الدفع نقداً عند التوصيل",
+    copyOrderNo: "نسخ رقم الطلب",
+    copiedOrderNo: "تم النسخ",
     submit: "تأكيد الطلب",
     submitting: "جاري إرسال الطلب…",
     recoverBtn: "التحقق من حالة الطلب السابق",
@@ -135,9 +138,11 @@ const copy = {
     subtotal: "Subtotal",
     deliveryFee: "Delivery fee",
     total: "Total",
-    cod: "Cash on delivery",
-    cashOnPickup: "Cash on pickup",
-    cashAtHandover: "Pay in cash upon receipt",
+    cod: "Pay in cash on delivery",
+    cashOnPickup: "Pay in cash at store pickup",
+    cashAtHandover: "Pay in cash on delivery",
+    copyOrderNo: "Copy order number",
+    copiedOrderNo: "Copied",
     submit: "Place order",
     submitting: "Submitting order…",
     recoverBtn: "Check previous order status",
@@ -185,20 +190,38 @@ export default function CheckoutPageView() {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(null);
+  const [copiedOrder, setCopiedOrder] = useState(false);
   const [hasAttempt, setHasAttempt] = useState(false);
   const attemptRef = useRef<OrderAttempt | null>(null);
+  const userRef = useRef(user);
+  userRef.current = user;
+  const flagsRef = useRef(flags);
+  flagsRef.current = flags;
   const authEpochRef = useRef(0);
   const ownerNsRef = useRef<string | null>(null);
   const operationRef = useRef(false);
 
-  async function loadCatalog() {
+  const loadCatalog = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/catalog", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed catalog");
       const data = (await res.json()) as { products?: Product[]; settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> };
       setProducts(Array.isArray(data.products) ? data.products : []);
-      setFlags(normalizeFeatureFlags(data.flags));
+      const resolvedFlags = normalizeFeatureFlags(data.flags);
+      setFlags(resolvedFlags);
+      if (!resolvedFlags.customerAccounts) {
+        setAddresses([]);
+        setSelectedAddressId("");
+        setAddressMode("manual");
+        const preservedAttempt =
+          (userRef.current ? readStoredOrderAttempt(`uid:${userRef.current.uid}`) : null) ??
+          readStoredOrderAttempt("guest");
+        if (preservedAttempt) {
+          attemptRef.current = preservedAttempt;
+          setHasAttempt(true);
+        }
+      }
       if (data.settings) {
         setSettings(data.settings);
         setFulfillment(data.settings.pickupEnabled ? "pickup" : "delivery");
@@ -208,7 +231,7 @@ export default function CheckoutPageView() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     const epochTracker = authEpochRef;
@@ -247,7 +270,7 @@ export default function CheckoutPageView() {
       attemptRef.current = scopedAttempt;
       setHasAttempt(Boolean(scopedAttempt));
 
-      if (!nextUser) return;
+      if (!nextUser || !flagsRef.current.customerAccounts) return;
 
       void Promise.all([fetchProfile(nextUser).catch(() => null), fetchAddresses(nextUser).catch(() => [])]).then(
         ([profile, list]) => {
@@ -272,7 +295,7 @@ export default function CheckoutPageView() {
       window.removeEventListener("storage", syncCart);
       window.removeEventListener("chocolana-cart-updated", syncCart);
     };
-  }, []);
+  }, [loadCatalog]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -302,25 +325,33 @@ export default function CheckoutPageView() {
     totalQty > 30 ||
     lines.some((l) => !l.product || isMockOnlyProduct(l.product) || l.product.stock < l.qty || l.qty < 1 || l.qty > 10);
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : !settings ? "error" : "ready";
+  const activeUser = flags.customerAccounts ? user : null;
+  const usingSavedAddressCheck = Boolean(activeUser);
 
   function localizeOrderError(code: string): string {
     return (t.errors as Record<string, string>)[code] ?? t.errors.FALLBACK;
   }
 
-  function completeOrder(result: OrderConfirmation) {
+  function completeOrder(result: OrderConfirmation, nsOverride?: string) {
     setConfirmation(result);
     setCart({});
     writeStoredCart({});
     attemptRef.current = null;
     setHasAttempt(false);
-    clearStoredOrderAttempt(ownerNsRef.current ?? "guest");
+    clearStoredOrderAttempt(nsOverride ?? ownerNsRef.current ?? "guest");
     void loadCatalog();
   }
 
   async function recoverPreviousOrder(expectedEpoch = authEpochRef.current): Promise<boolean> {
     const currentAttempt = attemptRef.current;
-    const ownerNs = user ? `uid:${user.uid}` : "guest";
-    if (!currentAttempt || (currentAttempt.ownerNamespace ?? "guest") !== ownerNs) return false;
+    const ownerNs = activeUser ? `uid:${activeUser.uid}` : "guest";
+    const allowedAttempt =
+      Boolean(currentAttempt) &&
+      ((currentAttempt!.ownerNamespace ?? "guest") === ownerNs ||
+        (!flagsRef.current.customerAccounts &&
+          Boolean(user) &&
+          currentAttempt!.ownerNamespace === `uid:${user!.uid}`));
+    if (!currentAttempt || !allowedAttempt) return false;
     try {
       const res = await fetch("/api/orders/receipt", {
         method: "POST",
@@ -341,8 +372,8 @@ export default function CheckoutPageView() {
         deliveryFeePiasters: data.deliveryFeePiasters ?? 0,
         totalPiasters: data.totalPiasters ?? 0,
         status: data.status ?? "pending",
-        customerLinked: Boolean(user),
-      });
+        customerLinked: currentAttempt.ownerNamespace !== undefined && currentAttempt.ownerNamespace !== "guest",
+      }, currentAttempt.ownerNamespace ?? ownerNs);
       return true;
     } catch {
       return false;
@@ -354,13 +385,13 @@ export default function CheckoutPageView() {
     if (!authReady || operationRef.current || invalidCart || !orderingAvailable || !settings) return;
     operationRef.current = true;
     const submitEpoch = authEpochRef.current;
-    const ownerNs = user ? `uid:${user.uid}` : "guest";
+    const ownerNs = activeUser ? `uid:${activeUser.uid}` : "guest";
     setBusy(true);
     setErrorMsg("");
 
     const deliveryCity = settings.deliveryCityEn || "Mallawi";
     const usingSavedAddress =
-      fulfillment === "delivery" && Boolean(user) && addressMode === "saved" && Boolean(selectedAddressId);
+      fulfillment === "delivery" && usingSavedAddressCheck && addressMode === "saved" && Boolean(selectedAddressId);
 
     // Strictly conform to #417/#418:
     // - Pickup NEVER includes address or addressId.
@@ -416,11 +447,11 @@ export default function CheckoutPageView() {
 
       const postWithOptionalAuth = async (forceRefresh: boolean) => {
         const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (user) {
-          const token = await user.getIdToken(forceRefresh);
+        if (activeUser) {
+          const token = await activeUser.getIdToken(forceRefresh);
           headers.Authorization = `Bearer ${token}`;
         }
-        if (submitEpoch !== authEpochRef.current || ownerNsRef.current !== ownerNs) throw new Error("Account changed");
+        if (submitEpoch !== authEpochRef.current || (activeUser ? `uid:${activeUser.uid}` : "guest") !== ownerNs) throw new Error("Account changed");
         return fetch("/api/orders", {
           method: "POST",
           headers,
@@ -435,7 +466,7 @@ export default function CheckoutPageView() {
 
       let res = await postWithOptionalAuth(false);
       if (submitEpoch !== authEpochRef.current) return;
-      if (res.status === 401 && user) {
+      if (res.status === 401 && activeUser) {
         res = await postWithOptionalAuth(true);
         if (submitEpoch !== authEpochRef.current) return;
       }
@@ -502,15 +533,29 @@ export default function CheckoutPageView() {
         {confirmation ? (
           <section className={styles.card}>
             <div className={styles.badges}>
-              <span className={styles.pill}>{confirmation.status}</span>
+              <span className={styles.pill}>{localizeOrderStatus(lang, confirmation.status)}</span>
               {confirmation.customerLinked && <span className={styles.demoPill}>{t.linkedBadge}</span>}
             </div>
             <h1 className={styles.title}>{t.confirmedTitle}</h1>
-            <p className={styles.price}>
-              {t.orderNo}: #{confirmation.orderNumber}
-            </p>
+            <div className={styles.actions} style={{ alignItems: "center", marginBottom: 10 }}>
+              <p className={styles.price} style={{ margin: 0 }} title={confirmation.orderNumber}>
+                {t.orderNo}: <span dir="ltr">{confirmation.orderNumber.length > 22 ? `${confirmation.orderNumber.slice(0, 14)}…${confirmation.orderNumber.slice(-4)}` : confirmation.orderNumber}</span>
+              </p>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(confirmation.orderNumber).then(() => {
+                    setCopiedOrder(true);
+                    setTimeout(() => setCopiedOrder(false), 2000);
+                  }).catch(() => {});
+                }}
+              >
+                {copiedOrder ? t.copiedOrderNo : t.copyOrderNo}
+              </button>
+            </div>
             <p className={styles.desc}>
-              {t.total}: {formatMoney(lang, confirmation.totalPiasters)} • {t.cashAtHandover}
+              {t.total}: {formatMoney(lang, confirmation.totalPiasters)} • {fulfillment === "pickup" ? t.cashOnPickup : t.cashAtHandover}
             </p>
             <div className={styles.actions}>
               {confirmation.customerLinked && (flags.customerAccounts || flags.orderTracking) && (
@@ -527,7 +572,7 @@ export default function CheckoutPageView() {
           <section className={styles.card}>
             <h1 className={styles.title}>{t.title}</h1>
 
-            {hasAttempt && flags.orderTracking && (
+            {hasAttempt && (
               <div className={styles.notice} style={{ marginBottom: 14 }}>
                 <button type="button" className={styles.secondaryBtn} disabled={busy} onClick={() => {
                     if (!authReady || operationRef.current) return;
@@ -544,7 +589,7 @@ export default function CheckoutPageView() {
               </div>
             )}
 
-            {user ? (
+            {user && flags.customerAccounts ? (
               <p className={styles.notice} style={{ marginBottom: 14 }}>
                 {t.signedInAs} <bdi>{user.email}</bdi>
               </p>

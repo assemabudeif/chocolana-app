@@ -255,8 +255,11 @@ describe("store-client-state helpers", () => {
   });
 
   it("localizes order statuses in Arabic and English and flags mock-only products", () => {
-    expect(localizeOrderStatus("ar", "pending")).toBe("قيد المراجعة");
+    expect(localizeOrderStatus("ar", "pending")).toBe("مستني التأكيد");
     expect(localizeOrderStatus("en", "out_for_delivery")).toBe("Out for delivery");
+    expect(localizeOrderStatus("ar", "delivered", "pickup")).toBe("تم الاستلام");
+    expect(localizeOrderStatus("en", "delivered", "pickup")).toBe("Picked up");
+    expect(localizeOrderStatus("ar", "unknown_status")).toBe("جارٍ تحديث الحالة");
     expect(isMockOnlyProduct({ tags: ["mock-only"] })).toBe(true);
     expect(isMockOnlyProduct({ tags: ["demo"] })).toBe(false);
   });

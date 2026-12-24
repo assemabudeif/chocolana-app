@@ -78,9 +78,9 @@
 .store .primary,
 .dialog .primary,
 .primary {
-  background: var(--accent, #b33a54);
+  background: var(--accent, #b8355e);
   color: #ffffff;
-  border-color: var(--accent, #b33a54);
+  border-color: var(--accent, #b8355e);
   box-shadow: 0 6px 16px rgba(179, 58, 84, 0.2);
 }
 
@@ -89,8 +89,8 @@
 .store .primary:visited,
 .dialog .primary:visited,
 .primary:hover:not(:disabled) {
-  background: var(--accent-deep, #8f2940);
-  border-color: var(--accent-deep, #8f2940);
+  background: var(--accent-deep, #8e2447);
+  border-color: var(--accent-deep, #8e2447);
   color: #ffffff;
 }
 
@@ -98,7 +98,7 @@
 .dialog .secondary,
 .secondary {
   background: #ffffff;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   border-color: rgba(58, 15, 20, 0.2);
 }
 
@@ -106,8 +106,8 @@
 .dialog .secondary:hover:not(:disabled),
 .secondary:hover:not(:disabled) {
   background: var(--surface-soft, #fdeef2);
-  border-color: var(--accent, #b33a54);
-  color: var(--accent-deep, #8f2940);
+  border-color: var(--accent, #b8355e);
+  color: var(--accent-deep, #8e2447);
 }
 
 /* Lifestyle & Product-Led Hero */
@@ -136,23 +136,23 @@
   gap: 8px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: var(--bg, #fff8f6);
+  background: var(--bg, #fff6f7);
   border: 1px solid var(--border-rose, rgba(203, 117, 132, 0.38));
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   font-weight: 700;
   font-size: 0.82rem;
 }
 
 .eyebrow {
   font-weight: 700;
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   font-size: 0.84rem;
   margin: 0;
 }
 
 .hero h1 {
   font-size: clamp(1.75rem, 3.5vw, 2.85rem);
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   line-height: 1.16;
 }
 
@@ -198,7 +198,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(58, 15, 20, 0.86);
-  color: #fff8f6;
+  color: #fff6f7;
   font-size: 0.74rem;
   font-weight: 700;
   backdrop-filter: blur(6px);
@@ -229,7 +229,7 @@
   height: 30px;
   border-radius: 9px;
   background: var(--surface-soft, #fdeef2);
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -239,7 +239,7 @@
 .perkLabel {
   font-size: 0.88rem;
   font-weight: 700;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
 }
 
 /* Catalog Section & Boutique Cards */
@@ -348,7 +348,7 @@
 }
 
 .categories button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 18px;
   border-radius: 999px;
   border: 1px solid rgba(45, 20, 13, 0.14);
@@ -429,7 +429,7 @@
 
 .placeholder {
   font-size: 2.4rem;
-  color: var(--accent, #b33a54);
+  color: var(--accent, #b8355e);
   opacity: 0.42;
 }
 
@@ -467,18 +467,18 @@
 
 .soldBadge {
   background: var(--surface-soft, #fdeef2);
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
 }
 
 .demoBadge {
   background: rgba(255, 248, 246, 0.94);
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   border: 1px solid rgba(200, 169, 106, 0.7);
 }
 
 .saleBadge {
-  background: var(--ink, #3a0f14);
-  color: #fff8f6;
+  background: var(--ink, #3e1f16);
+  color: #fff6f7;
 }
 
 .cardBody {
@@ -493,7 +493,7 @@
   display: block;
   text-align: start;
   font-weight: 700;
-  color: var(--ink, #3a0f14);
+  color: var(--ink, #3e1f16);
   font-size: 1.02rem;
   line-height: 1.38;
   overflow-wrap: anywhere;
@@ -503,7 +503,7 @@
   margin: 0;
   font-size: 0.74rem;
   font-weight: 700;
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
 }
 
 .cardDesc {
@@ -519,7 +519,7 @@
 }
 
 .productName:hover {
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -559,10 +559,15 @@
 .detailsBtn {
   border: 0;
   background: none;
-  padding: 4px 2px;
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--muted, #67453a);
+  color: var(--muted, #6b4336);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -624,12 +629,12 @@
 }
 
 .iconButton {
-  background: var(--surface-soft, #fce8ee);
-  color: var(--ink, #2d140d);
+  background: var(--surface-soft, #fce8ed);
+  color: var(--ink, #3e1f16);
   border: 0;
   border-radius: 50%;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   font-size: 1.4rem;
 }
 
@@ -715,16 +720,18 @@
 }
 
 .quantity button {
-  border: 1px solid var(--border, rgba(45, 20, 13, 0.14));
-  background: var(--surface-warm, #faf1eb);
-  width: 35px;
-  height: 35px;
+  border: 1px solid var(--border, rgba(62, 31, 22, 0.14));
+  background: var(--surface-warm, #fdf0f3);
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 9px;
 }
 
 .remove {
   border: 0;
   background: none;
+  min-height: 44px;
+  padding: 8px 10px;
   color: var(--accent-deep, #8e2447);
   text-decoration: underline;
   font-weight: 600;
@@ -745,7 +752,7 @@
 }
 
 .alert {
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   background: var(--surface-soft, #fdeef2);
   border: 1px solid var(--border-rose, rgba(203, 117, 132, 0.38));
   padding: 10px 14px;

@@ -177,18 +177,18 @@
 .stickyShell .shopCta,
 .cartBtn,
 .shopCta {
-  background: var(--accent, #b33a54);
+  background: var(--accent, #b8355e);
   color: #ffffff;
-  border: 1px solid var(--accent, #b33a54);
-  box-shadow: 0 6px 16px rgba(179, 58, 84, 0.18);
+  border: 1px solid var(--accent, #b8355e);
+  box-shadow: 0 6px 16px rgba(184, 53, 94, 0.18);
 }
 
 .stickyShell .cartBtn:hover,
 .stickyShell .shopCta:hover,
 .cartBtn:hover,
 .shopCta:hover {
-  background: var(--accent-deep, #8f2940);
-  border-color: var(--accent-deep, #8f2940);
+  background: var(--accent-deep, #8e2447);
+  border-color: var(--accent-deep, #8e2447);
   color: #ffffff;
 }
 
@@ -200,7 +200,7 @@
   padding: 1px 7px;
   border-radius: 999px;
   background: #ffffff;
-  color: var(--accent-deep, #8f2940);
+  color: var(--accent-deep, #8e2447);
   font-size: 0.84rem;
   font-weight: 800;
 }
@@ -222,7 +222,7 @@
 }
 
 .mobileDrawer {
-  background: var(--bg, #fff8f6);
+  background: var(--bg, #fff6f7);
   border-top: 1px solid var(--border, rgba(58, 15, 20, 0.11));
   border-bottom: 1px solid var(--border, rgba(58, 15, 20, 0.11));
   box-shadow: 0 18px 34px rgba(58, 15, 20, 0.1);
@@ -308,15 +308,15 @@
   .langBtn,
   .cartBtn,
   .shopCta {
-    min-height: 40px;
-    padding: 6px 10px;
+    min-height: 44px;
+    padding: 6px 11px;
     font-size: 0.8rem;
     gap: 5px;
   }
 
   .menuBtn {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 }
 
