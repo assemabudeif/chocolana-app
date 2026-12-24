@@ -10,10 +10,7 @@ export type RateLimitScope =
   | "adminApi"
   | "adminAnon"
   | "accountApi"
-  | "accountAnon"
-  | "otpRequest"
-  | "otpVerify"
-  | "couponValidate";
+  | "accountAnon";
 
 export interface RateLimitRule {
   max: number;
@@ -68,30 +65,6 @@ export const RATE_LIMIT_SCOPES: Record<RateLimitScope, RateLimitRule> = {
     mode: "bucket_counter",
     failOpenOnStoreError: true,
     messageAr: "تم إرسال طلبات كثيرة جداً بدون جلسة صالحة. يرجى الانتظار والمحاولة مجدداً.",
-  },
-  otpRequest: {
-    max: 3,
-    identifierMax: 12,
-    windowMs: 10 * 60_000,
-    mode: "strict_tx",
-    failOpenOnStoreError: false,
-    messageAr: "تم طلب رمز التحقق عدة مرات. يرجى الانتظار قبل طلب رمز جديد.",
-  },
-  otpVerify: {
-    max: 5,
-    identifierMax: 20,
-    windowMs: 10 * 60_000,
-    mode: "strict_tx",
-    failOpenOnStoreError: false,
-    messageAr: "تم تجاوز عدد محاولات إدخال رمز التحقق. يرجى المحاولة لاحقاً.",
-  },
-  couponValidate: {
-    max: 10,
-    identifierMax: 40,
-    windowMs: 10 * 60_000,
-    mode: "strict_tx",
-    failOpenOnStoreError: false,
-    messageAr: "تم تجاوز عدد محاولات تجربة كود الخصم. يرجى المحاولة لاحقاً.",
   },
 };
 
@@ -201,6 +174,15 @@ export function evaluateRateLimitWindow(
   };
 }
 
+/**
+ * Enforces rate limits for sensitive auth, admin, and account paths.
+ *
+ * `bucket_counter` reuses a single fixed Firestore document per `(scope, subject)`
+ * keyed by `b.docKey` (avoiding unbounded per-minute document creation) and stamps
+ * `expiresAt` for Firestore TTL cleanup. Because it reads before atomic `increment`,
+ * simultaneous burst requests around the quota boundary are approximate rather than
+ * strictly serialized, preventing dashboard lock contention on parallel requests.
+ */
 export async function enforceRateLimit(
   scope: RateLimitScope,
   req: Request,
@@ -215,12 +197,12 @@ export async function enforceRateLimit(
   const buckets = buildRateLimitBuckets(scope, ip, subjects, options);
   const firestore = db();
   const nowMs = Date.now();
+  const expiresAt = Timestamp.fromMillis(nowMs + Math.max(rule.windowMs * 2, 10 * 60_000));
 
   if (rule.mode === "bucket_counter") {
-    // Fixed time-window doc + atomic FieldValue.increment avoids Firestore transaction
-    // contention when admin/account UIs fire parallel GET requests on dashboard load.
     const bucketIndex = Math.floor(nowMs / rule.windowMs);
-    const refs = buckets.map((b) => firestore.collection("rateLimits").doc(`${b.docKey}:${bucketIndex}`));
+    const windowStart = bucketIndex * rule.windowMs;
+    const refs = buckets.map((b) => firestore.collection("rateLimits").doc(b.docKey));
 
     let snaps;
     try {
@@ -233,7 +215,9 @@ export async function enforceRateLimit(
       throw err;
     }
 
+    const sameWindowFlags = snaps.map((snap) => snap.data()?.windowIndex === bucketIndex);
     for (let i = 0; i < snaps.length; i++) {
+      if (!sameWindowFlags[i]) continue;
       const count = Number(snaps[i].data()?.count ?? 0);
       if (Number.isFinite(count) && count >= buckets[i].max) {
         throw new ApiError(429, "RATE_LIMITED", rule.messageAr);
@@ -241,18 +225,39 @@ export async function enforceRateLimit(
     }
 
     try {
+      const updatedAt = Timestamp.now();
       await Promise.all(
-        refs.map((ref) =>
-          ref.set(
-            {
+        refs.map((ref, idx) => {
+          if (sameWindowFlags[idx]) {
+            return ref.set(
+              {
+                scope,
+                windowIndex: bucketIndex,
+                windowStart,
+                count: FieldValue.increment(1),
+                expiresAt,
+                updatedAt,
+              },
+              { merge: true },
+            );
+          }
+          // Window rollover happens once per window; serialize reset so concurrent
+          // first-tick callers do not overwrite each other's initial counts back to 1.
+          return firestore.runTransaction(async (tx) => {
+            const curSnap = await tx.get(ref);
+            const curData = curSnap.data();
+            const alreadyRolled = curData?.windowIndex === bucketIndex;
+            const prevCount = alreadyRolled && typeof curData?.count === "number" ? curData.count : 0;
+            tx.set(ref, {
               scope,
-              windowStart: bucketIndex * rule.windowMs,
-              count: FieldValue.increment(1),
-              updatedAt: Timestamp.now(),
-            },
-            { merge: true },
-          ),
-        ),
+              windowIndex: bucketIndex,
+              windowStart,
+              count: prevCount + 1,
+              expiresAt,
+              updatedAt,
+            });
+          });
+        }),
       );
     } catch (err) {
       if (rule.failOpenOnStoreError) {
@@ -278,6 +283,7 @@ export async function enforceRateLimit(
         scope,
         windowStart: ev.windowStart,
         count: ev.nextCount,
+        expiresAt,
         updatedAt: Timestamp.now(),
       });
     });

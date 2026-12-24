@@ -46,6 +46,8 @@ const copy = {
     stockWarning: "الكمية المطلوبة أكبر من المتاح.",
     demo: "عرض تجريبي",
     remove: "حذف",
+    minus: "قلّل الكمية",
+    plus: "زوّد الكمية",
     subtotal: "المجموع الفرعي",
     checkout: "إتمام الطلب",
     closedNotice: "الطلبات أونلاين مغلقة حاليًا، تقدر تراجع السلة وترجع وقت فتح الطلب.",
@@ -65,6 +67,8 @@ const copy = {
     stockWarning: "Requested quantity exceeds available stock.",
     demo: "Demo preview",
     remove: "Remove",
+    minus: "Decrease quantity",
+    plus: "Increase quantity",
     subtotal: "Subtotal",
     checkout: "Proceed to checkout",
     closedNotice: "Online ordering is closed right now. Your cart stays saved here.",
@@ -245,7 +249,7 @@ export default function CartPageView() {
                   <div className={styles.actions}>
                     {line.product && (
                       <div className={styles.qtyControls}>
-                        <button type="button" onClick={() => updateQty(line.id, -1)} aria-label="-">
+                        <button type="button" onClick={() => updateQty(line.id, -1)} aria-label={t.minus}>
                           −
                         </button>
                         <span>{formatCountForLang(line.qty, lang)}</span>
@@ -253,7 +257,7 @@ export default function CartPageView() {
                           type="button"
                           onClick={() => updateQty(line.id, 1)}
                           disabled={getMaxAddableQty(cart, line.product) === 0}
-                          aria-label="+"
+                          aria-label={t.plus}
                         >
                           +
                         </button>

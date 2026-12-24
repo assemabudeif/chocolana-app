@@ -1,4 +1,4 @@
-export type ClientRateLimitScope = "admin_login" | "account_login" | "otp_request" | "otp_verify" | "coupon";
+export type ClientRateLimitScope = "admin_login" | "account_login";
 
 export type RateLimitPrecheckResult =
   | { ok: true }

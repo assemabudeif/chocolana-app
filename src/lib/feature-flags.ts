@@ -16,13 +16,18 @@ export {
   type FeatureFlags,
 };
 
-const ENV_FLAG_NAMES: Record<FeatureFlagKey, readonly string[]> = {
-  paymob: ["FEATURE_FLAG_PAYMOB", "NEXT_PUBLIC_FEATURE_PAYMOB"],
-  buildBox: ["FEATURE_FLAG_BUILD_BOX", "NEXT_PUBLIC_FEATURE_BUILD_BOX"],
-  coupons: ["FEATURE_FLAG_COUPONS", "NEXT_PUBLIC_FEATURE_COUPONS"],
-  scheduledDelivery: ["FEATURE_FLAG_SCHEDULED_DELIVERY", "NEXT_PUBLIC_FEATURE_SCHEDULED_DELIVERY"],
-  customerAccounts: ["FEATURE_FLAG_CUSTOMER_ACCOUNTS", "NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS"],
-  orderTracking: ["FEATURE_FLAG_ORDER_TRACKING", "NEXT_PUBLIC_FEATURE_ORDER_TRACKING"],
+const CACHE_TTL_MS = 45_000;
+
+// Server-side feature flags must only be overridden by private server environment variables
+// (`FEATURE_FLAG_*`), never `NEXT_PUBLIC_*`. When set, env overrides take precedence over
+// Firestore `settings/flags` (a Firestore kill-switch will not disable a flag pinned by env).
+const ENV_FLAG_NAMES: Record<FeatureFlagKey, string> = {
+  paymob: "FEATURE_FLAG_PAYMOB",
+  buildBox: "FEATURE_FLAG_BUILD_BOX",
+  coupons: "FEATURE_FLAG_COUPONS",
+  scheduledDelivery: "FEATURE_FLAG_SCHEDULED_DELIVERY",
+  customerAccounts: "FEATURE_FLAG_CUSTOMER_ACCOUNTS",
+  orderTracking: "FEATURE_FLAG_ORDER_TRACKING",
 };
 
 function parseEnvBool(raw: string | undefined): boolean | null {
@@ -43,12 +48,9 @@ export function resolveFeatureFlags(
 
   for (const key of FEATURE_FLAG_KEYS) {
     let resolved = typeof source[key] === "boolean" ? source[key] : DEFAULT_FEATURE_FLAGS[key];
-    for (const envName of ENV_FLAG_NAMES[key]) {
-      const override = parseEnvBool(env[envName]);
-      if (override !== null) {
-        resolved = override;
-        break;
-      }
+    const override = parseEnvBool(env[ENV_FLAG_NAMES[key]]);
+    if (override !== null) {
+      resolved = override;
     }
     flags[key] = resolved;
   }
@@ -62,12 +64,27 @@ export function assertFeatureFlag(flags: FeatureFlags, key: FeatureFlagKey): voi
   }
 }
 
+let cachedFlags: { value: FeatureFlags; expiresAt: number } | null = null;
+
+export function invalidateFeatureFlagsCache(): void {
+  cachedFlags = null;
+}
+
 export async function getFeatureFlags(): Promise<FeatureFlags> {
+  const now = Date.now();
+  if (cachedFlags && now < cachedFlags.expiresAt) {
+    return { ...cachedFlags.value };
+  }
   try {
     const snap = await db().collection("settings").doc("flags").get();
-    return resolveFeatureFlags(snap.data() as Record<string, unknown> | undefined);
+    const resolved = resolveFeatureFlags(snap.data() as Record<string, unknown> | undefined);
+    cachedFlags = { value: resolved, expiresAt: now + CACHE_TTL_MS };
+    return { ...resolved };
   } catch (err) {
-    console.error("Failed to read settings/flags from Firestore; falling back to defaults", err);
+    console.error("Failed to read settings/flags from Firestore; falling back safely", err);
+    if (cachedFlags) {
+      return { ...cachedFlags.value };
+    }
     return resolveFeatureFlags(undefined);
   }
 }

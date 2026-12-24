@@ -90,7 +90,9 @@ const copy = {
     submit: "تأكيد الطلب",
     submitting: "جاري إرسال الطلب…",
     recoverBtn: "التحقق من حالة الطلب السابق",
-    confirmedTitle: "تم تسجيل طلبك بنجاح",
+    startFreshGuestBtn: "ابدأ طلب جديد كضيف",
+    receiptNotFoundNotice: "لم يتم العثور على طلب مؤكد لهذا المرجع. يمكنك بدء طلب جديد كضيف الآن.",
+    confirmedTitle: "طلبك وصلنا!",
     orderNo: "رقم الطلب",
     linkedBadge: "تم ربط الطلب بحسابك",
     viewOrders: "عرض طلباتي",
@@ -146,7 +148,9 @@ const copy = {
     submit: "Place order",
     submitting: "Submitting order…",
     recoverBtn: "Check previous order status",
-    confirmedTitle: "Your order has been placed",
+    startFreshGuestBtn: "Start a new guest order",
+    receiptNotFoundNotice: "No confirmed order was found for that previous reference. You can start a new guest order now.",
+    confirmedTitle: "We've received your order!",
     orderNo: "Order number",
     linkedBadge: "Linked to your account",
     viewOrders: "View my orders",
@@ -192,6 +196,7 @@ export default function CheckoutPageView() {
   const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(null);
   const [copiedOrder, setCopiedOrder] = useState(false);
   const [hasAttempt, setHasAttempt] = useState(false);
+  const [receiptNotFound, setReceiptNotFound] = useState(false);
   const attemptRef = useRef<OrderAttempt | null>(null);
   const userRef = useRef(user);
   userRef.current = user;
@@ -223,8 +228,15 @@ export default function CheckoutPageView() {
         }
       }
       if (data.settings) {
-        setSettings(data.settings);
-        setFulfillment(data.settings.pickupEnabled ? "pickup" : "delivery");
+        const nextSettings = data.settings;
+        setSettings(nextSettings);
+        const deliveryReady =
+          nextSettings.deliveryFeePiasters !== null && nextSettings.deliveryFeePiasters !== undefined;
+        setFulfillment((prev) => {
+          if (prev === "delivery" && deliveryReady) return "delivery";
+          if (prev === "pickup" && nextSettings.pickupEnabled) return "pickup";
+          return nextSettings.pickupEnabled ? "pickup" : "delivery";
+        });
       }
     } catch {
       setSettings(null);
@@ -332,17 +344,31 @@ export default function CheckoutPageView() {
     return (t.errors as Record<string, string>)[code] ?? t.errors.FALLBACK;
   }
 
+  function startFreshGuestOrder() {
+    clearStoredOrderAttempt("guest");
+    if (userRef.current) {
+      clearStoredOrderAttempt(`uid:${userRef.current.uid}`);
+    }
+    const freshNs = activeUser ? `uid:${activeUser.uid}` : "guest";
+    clearStoredOrderAttempt(freshNs);
+    attemptRef.current = null;
+    setHasAttempt(false);
+    setReceiptNotFound(false);
+    setErrorMsg("");
+  }
+
   function completeOrder(result: OrderConfirmation, nsOverride?: string) {
     setConfirmation(result);
     setCart({});
     writeStoredCart({});
     attemptRef.current = null;
     setHasAttempt(false);
+    setReceiptNotFound(false);
     clearStoredOrderAttempt(nsOverride ?? ownerNsRef.current ?? "guest");
     void loadCatalog();
   }
 
-  async function recoverPreviousOrder(expectedEpoch = authEpochRef.current): Promise<boolean> {
+  async function recoverPreviousOrder(expectedEpoch = authEpochRef.current): Promise<"found" | "not_found" | "error"> {
     const currentAttempt = attemptRef.current;
     const ownerNs = activeUser ? `uid:${activeUser.uid}` : "guest";
     const allowedAttempt =
@@ -351,7 +377,7 @@ export default function CheckoutPageView() {
         (!flagsRef.current.customerAccounts &&
           Boolean(user) &&
           currentAttempt!.ownerNamespace === `uid:${user!.uid}`));
-    if (!currentAttempt || !allowedAttempt) return false;
+    if (!currentAttempt || !allowedAttempt) return "error";
     try {
       const res = await fetch("/api/orders/receipt", {
         method: "POST",
@@ -362,9 +388,14 @@ export default function CheckoutPageView() {
         }),
         cache: "no-store",
       });
-      if (expectedEpoch !== authEpochRef.current || !res.ok) return false;
+      if (expectedEpoch !== authEpochRef.current) return "error";
+      if (res.status === 404) {
+        setReceiptNotFound(true);
+        return "not_found";
+      }
+      if (!res.ok) return "error";
       const data = (await res.json()) as Partial<OrderConfirmation>;
-      if (expectedEpoch !== authEpochRef.current || attemptRef.current?.id !== currentAttempt.id || !data.orderId || !data.orderNumber) return false;
+      if (expectedEpoch !== authEpochRef.current || attemptRef.current?.id !== currentAttempt.id || !data.orderId || !data.orderNumber) return "error";
       completeOrder({
         orderId: data.orderId,
         orderNumber: data.orderNumber,
@@ -374,9 +405,9 @@ export default function CheckoutPageView() {
         status: data.status ?? "pending",
         customerLinked: currentAttempt.ownerNamespace !== undefined && currentAttempt.ownerNamespace !== "guest",
       }, currentAttempt.ownerNamespace ?? ownerNs);
-      return true;
+      return "found";
     } catch {
-      return false;
+      return "error";
     }
   }
 
@@ -423,9 +454,10 @@ export default function CheckoutPageView() {
       const fingerprint = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 
       if (attemptRef.current && attemptRef.current.fingerprint !== fingerprint) {
-        if (await recoverPreviousOrder(submitEpoch)) return;
+        const recovered = await recoverPreviousOrder(submitEpoch);
+        if (recovered === "found") return;
         if (submitEpoch !== authEpochRef.current) return;
-        setErrorMsg(t.errors.PENDING_ATTEMPT);
+        setErrorMsg(recovered === "not_found" ? t.receiptNotFoundNotice : t.errors.PENDING_ATTEMPT);
         return;
       }
 
@@ -573,19 +605,30 @@ export default function CheckoutPageView() {
             <h1 className={styles.title}>{t.title}</h1>
 
             {hasAttempt && (
-              <div className={styles.notice} style={{ marginBottom: 14 }}>
+              <div className={styles.notice} style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
                 <button type="button" className={styles.secondaryBtn} disabled={busy} onClick={() => {
                     if (!authReady || operationRef.current) return;
                     const epoch = authEpochRef.current;
                     operationRef.current = true; setBusy(true); setErrorMsg("");
-                    void recoverPreviousOrder(epoch).then((found) => {
-                      if (!found && epoch === authEpochRef.current) setErrorMsg(t.errors.PENDING_ATTEMPT);
+                    void recoverPreviousOrder(epoch).then((status) => {
+                      if (epoch !== authEpochRef.current || status === "found") return;
+                      setErrorMsg(status === "not_found" ? t.receiptNotFoundNotice : t.errors.PENDING_ATTEMPT);
                     }).finally(() => {
                       if (epoch === authEpochRef.current) { operationRef.current = false; setBusy(false); }
                     });
                   }}>
                   {t.recoverBtn}
                 </button>
+                {receiptNotFound && (
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    disabled={busy}
+                    onClick={startFreshGuestOrder}
+                  >
+                    {t.startFreshGuestBtn}
+                  </button>
+                )}
               </div>
             )}
 

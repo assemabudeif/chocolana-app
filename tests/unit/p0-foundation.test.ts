@@ -21,9 +21,19 @@ vi.mock("firebase-admin/firestore", () => {
     static now() {
       return new FakeTimestamp(Date.now());
     }
+    static fromMillis(ms: number) {
+      return new FakeTimestamp(ms);
+    }
+    static fromDate(d: Date) {
+      return new FakeTimestamp(d.getTime());
+    }
+  }
+  class FakeGeoPoint {
+    constructor(public readonly latitude: number, public readonly longitude: number) {}
   }
   return {
     Timestamp: FakeTimestamp,
+    GeoPoint: FakeGeoPoint,
     FieldValue: {
       increment: (n: number) => ({ __increment: n }),
     },
@@ -81,6 +91,7 @@ vi.mock("@/lib/firebase-admin", () => {
     },
   });
 
+  let txLock = Promise.resolve();
   return {
     db: () => ({
       collection: (name: string) => collectionRef(name),
@@ -90,19 +101,29 @@ vi.mock("@/lib/firebase-admin", () => {
           set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => void;
         }) => Promise<T>,
       ) {
-        const pending: Array<{ path: string; data: Record<string, unknown>; merge?: boolean }> = [];
-        const tx = {
-          get: (ref: { get: () => Promise<unknown> }) => ref.get(),
-          set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
-            pending.push({ path: ref.path, data, merge: opts?.merge });
-          },
-        };
-        const result = await fn(tx);
-        for (const op of pending) {
-          const prev = op.merge ? (fakeState.docs.get(op.path) ?? {}) : {};
-          fakeState.docs.set(op.path, applyMerge(prev, op.data));
+        let release!: () => void;
+        const prev = txLock;
+        txLock = new Promise<void>((r) => {
+          release = r;
+        });
+        await prev;
+        try {
+          const pending: Array<{ path: string; data: Record<string, unknown>; merge?: boolean }> = [];
+          const tx = {
+            get: (ref: { get: () => Promise<unknown> }) => ref.get(),
+            set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
+              pending.push({ path: ref.path, data, merge: opts?.merge });
+            },
+          };
+          const result = await fn(tx);
+          for (const op of pending) {
+            const prevDoc = op.merge ? (fakeState.docs.get(op.path) ?? {}) : {};
+            fakeState.docs.set(op.path, applyMerge(prevDoc, op.data));
+          }
+          return result;
+        } finally {
+          release();
         }
-        return result;
       },
     }),
     adminAuth: () => ({
@@ -137,13 +158,24 @@ import {
   FEATURE_FLAG_KEYS,
   assertFeatureFlag,
   getFeatureFlags,
+  invalidateFeatureFlagsCache,
   normalizeFeatureFlags,
   requireFeatureFlag,
   resolveFeatureFlags,
 } from "@/lib/feature-flags";
 import { RATE_LIMIT_SCOPES, buildRateLimitBuckets, evaluateRateLimitWindow } from "@/lib/rate-limit";
 import { isWhatsappPlaceholderEnabled, normalizeWhatsappPhone, parseWhatsappPhoneInput } from "@/lib/settings";
-import { BACKUP_COLLECTIONS, BACKUP_EXCLUDED_COLLECTIONS, serializeFirestoreValue } from "../../scripts/backup-export.mjs";
+import {
+  BACKUP_COLLECTIONS,
+  BACKUP_EXCLUDED_COLLECTIONS,
+  computeAgeRecipientFingerprint,
+  isPathInsideRepo,
+  serializeFirestoreValue,
+} from "../../scripts/backup-export.mjs";
+import {
+  assertEmulatorRestoreEnvironment,
+  verifyBackupOrderIdempotencyPairing,
+} from "../../scripts/backup-restore.mjs";
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
 
@@ -151,6 +183,7 @@ beforeEach(() => {
   fakeState.docs.clear();
   fakeState.throwOnPaths.clear();
   fakeState.docs.set("admins/admin-1", { active: true });
+  invalidateFeatureFlagsCache();
 });
 
 describe("P0 feature flags", () => {
@@ -214,7 +247,17 @@ describe("P0 feature flags", () => {
     }
   });
 
-  it("supports env overrides and kill-switch false values on top of Firestore settings/flags", () => {
+  it("ignores NEXT_PUBLIC_FEATURE_* on server, caches settings/flags for 45s with stale fallback on error (#571/#572)", async () => {
+    const ignoredPublic = resolveFeatureFlags(
+      { paymob: false, customerAccounts: true, orderTracking: true },
+      {
+        NEXT_PUBLIC_FEATURE_PAYMOB: "1",
+        NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS: "0",
+      },
+    );
+    expect(ignoredPublic.paymob).toBe(false);
+    expect(ignoredPublic.customerAccounts).toBe(true);
+
     const enabledByEnv = resolveFeatureFlags(
       { paymob: false, customerAccounts: true, orderTracking: true },
       { FEATURE_FLAG_PAYMOB: "1", FEATURE_FLAG_CUSTOMER_ACCOUNTS: "off" },
@@ -223,9 +266,15 @@ describe("P0 feature flags", () => {
     expect(enabledByEnv.customerAccounts).toBe(false);
     expect(enabledByEnv.orderTracking).toBe(true);
 
-    const killedInDoc = resolveFeatureFlags({ customerAccounts: false, orderTracking: false });
-    expect(killedInDoc.customerAccounts).toBe(false);
-    expect(killedInDoc.orderTracking).toBe(false);
+    // Populate 45s in-memory cache from Firestore
+    fakeState.docs.set("settings/flags", { customerAccounts: true, orderTracking: false });
+    invalidateFeatureFlagsCache();
+    expect(await getFeatureFlags()).toMatchObject({ customerAccounts: true, orderTracking: false });
+
+    // Cached reads succeed even if underlying store doc changes or starts throwing within TTL,
+    // and expired cache serves stale value safely if Firestore errors.
+    fakeState.throwOnPaths.add("settings/flags");
+    expect(await getFeatureFlags()).toMatchObject({ customerAccounts: true, orderTracking: false });
 
     const normalized = normalizeFeatureFlags({
       paymob: "true",
@@ -249,6 +298,7 @@ describe("P0 feature flags", () => {
     await expect(optionalCustomer(custReq)).resolves.toMatchObject({ uid: "cust-1" });
 
     fakeState.docs.set("settings/flags", { customerAccounts: false, orderTracking: false });
+    invalidateFeatureFlagsCache();
     // Strict customer APIs fail with 404 when customerAccounts=false
     await expect(requireCustomer(custReq)).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
     // Invalid/forged Bearer tokens NEVER downgrade to guest even when customerAccounts=false (#562)
@@ -317,11 +367,37 @@ describe("P0 feature flags", () => {
 });
 
 describe("P0 rate limiter", () => {
-  it("defines Arabic messages for every rate-limit scope including OTP and coupons", () => {
+  it("defines Arabic messages for active rate-limit scopes and rejects removed OTP/coupon scopes and empty identifiers (#571/#572)", async () => {
     for (const [scope, rule] of Object.entries(RATE_LIMIT_SCOPES)) {
       expect(rule.max, scope).toBeGreaterThan(0);
       expect(rule.windowMs, scope).toBeGreaterThan(0);
       expect(rule.messageAr, scope).toMatch(ARABIC_RE);
+    }
+
+    for (const disabledScope of ["otp_request", "otpRequest", "otp_verify", "otpVerify", "coupon", "couponValidate"]) {
+      const res = await rateLimitPost(
+        new Request("http://localhost/api/auth/rate-limit", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ scope: disabledScope, identifier: "user@example.com" }),
+        }),
+      );
+      expect(res.status, disabledScope).toBe(400);
+    }
+
+    for (const missingIdBody of [
+      { scope: "admin_login" },
+      { scope: "account_login", identifier: "" },
+      { scope: "account_login", identifier: "   " },
+    ]) {
+      const res = await rateLimitPost(
+        new Request("http://localhost/api/auth/rate-limit", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(missingIdBody),
+        }),
+      );
+      expect(res.status).toBe(400);
     }
   });
 
@@ -436,6 +512,32 @@ describe("P0 rate limiter", () => {
     ).resolves.toMatchObject({ uid: "admin-1" });
   });
 
+  it("bounds rateLimits docs per subject with expiresAt and tolerates concurrent anonymous bursts (#571/#572)", async () => {
+    const anonBurst = await Promise.all(
+      Array.from({ length: RATE_LIMIT_SCOPES.adminAnon.max }, () =>
+        requireAdmin(
+          new Request("http://localhost/api/admin/settings", {
+            headers: { "x-forwarded-for": "198.51.100.77" },
+          }),
+        ).catch((err) => err),
+      ),
+    );
+    expect(anonBurst.every((err) => err && (err as { status: number }).status === 401)).toBe(true);
+
+    const rateLimitKeys = Array.from(fakeState.docs.keys()).filter((k) => k.startsWith("rateLimits/"));
+    expect(rateLimitKeys).toHaveLength(1);
+    expect(fakeState.docs.get(rateLimitKeys[0])?.expiresAt).toBeDefined();
+
+    // Next attempt hits 429; note bucket_counter is documented approximate under burst concurrency.
+    await expect(
+      requireAdmin(
+        new Request("http://localhost/api/admin/settings", {
+          headers: { "x-forwarded-for": "198.51.100.77" },
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 429, code: "RATE_LIMITED" });
+  });
+
   it("rate limits admin and customer API endpoints and fails open safely on limiter store errors (#554)", async () => {
     for (let i = 0; i < RATE_LIMIT_SCOPES.adminApi.max; i++) {
       await expect(
@@ -519,10 +621,29 @@ describe("P0 WhatsApp & backup script configuration", () => {
     );
   });
 
-  it("defines safe backup export collections and excludes rate-limit/idempotency collections (#555)", () => {
+  it("exports idempotencyKeys linked to orders, checks repo boundary, fingerprints recipient, and restricts restore to demo-* emulator (#571/#574/#576)", () => {
     expect(BACKUP_COLLECTIONS).toContain("orders");
+    expect(BACKUP_COLLECTIONS).toContain("idempotencyKeys");
     expect(BACKUP_COLLECTIONS).toContain("users");
-    expect(BACKUP_EXCLUDED_COLLECTIONS).toEqual(["rateLimits", "orderRateLimits", "idempotencyKeys"]);
+    expect(BACKUP_EXCLUDED_COLLECTIONS).toEqual(["rateLimits", "orderRateLimits"]);
     expect(serializeFirestoreValue({ a: 1, b: [2, "x"] })).toEqual({ a: 1, b: [2, "x"] });
+    expect(isPathInsideRepo("/Users/l/Projects/chocolana-app/backups")).toBe(true);
+    expect(isPathInsideRepo("/tmp/outside-backup-dir")).toBe(false);
+    expect(computeAgeRecipientFingerprint("age1testrecipient")).toMatch(/^[a-f0-9]{64}$/);
+
+    const goodPairing = verifyBackupOrderIdempotencyPairing({
+      orders: [{ id: "ord-1", data: { clientRequestId: "req-1" } }],
+      idempotencyKeys: [{ id: "req-1", data: { orderId: "ord-1", receiptTokenHash: "hash-1" } }],
+    });
+    expect(goodPairing.paired).toBe(true);
+
+    const brokenPairing = verifyBackupOrderIdempotencyPairing({
+      orders: [{ id: "ord-1", data: { clientRequestId: "req-1" } }],
+      idempotencyKeys: [],
+    });
+    expect(brokenPairing.paired).toBe(false);
+    expect(brokenPairing.ordersMissingKey).toEqual(["ord-1"]);
+
+    expect(() => assertEmulatorRestoreEnvironment("prod-chocolana")).toThrow();
   });
 });
