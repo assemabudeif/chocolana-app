@@ -4,6 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
@@ -86,6 +91,7 @@ export default function CartPageView() {
   const [cart, setCart] = useState<CartMap>({});
   const [products, setProducts] = useState<Product[]>([]);
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -95,9 +101,10 @@ export default function CartPageView() {
     try {
       const res = await fetch("/api/catalog", { cache: "no-store" });
       if (!res.ok) throw new Error("Catalog load failed");
-      const data = (await res.json()) as { products?: Product[]; settings?: StoreFulfillmentSettings };
+      const data = (await res.json()) as { products?: Product[]; settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> };
       setProducts(Array.isArray(data.products) ? data.products : []);
       setSettings(data.settings ?? null);
+      setFlags(normalizeFeatureFlags(data.flags));
     } catch {
       setError(true);
     } finally {
@@ -170,6 +177,7 @@ export default function CartPageView() {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
 
@@ -283,6 +291,7 @@ export default function CartPageView() {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
     </div>

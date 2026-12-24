@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { FeatureFlags } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import { CHOCOLANA_OFFICIAL_SOCIAL_LINKS, DEVELOPER_CREDIT_URL } from "@/lib/site-links";
 import {
@@ -14,6 +15,7 @@ export interface SiteFooterProps {
   cartCount?: number;
   settingsStatus?: FulfillmentCopyStatus;
   settings?: StoreFulfillmentSettings | null;
+  flags?: FeatureFlags;
   onOpenCart?: () => void;
   onToggleLanguage?: () => void;
 }
@@ -82,11 +84,13 @@ export default function SiteFooter({
   cartCount = 0,
   settingsStatus = "loading",
   settings = null,
+  flags,
   onOpenCart,
   onToggleLanguage,
 }: SiteFooterProps) {
   const t = footerCopy[lang];
   const dynamicCopy = resolveFulfillmentCopy(lang, settingsStatus, settings);
+  const showAccounts = flags ? flags.customerAccounts : true;
 
   return (
     <footer className={styles.footer} aria-label={t.bottomBrand}>
@@ -127,11 +131,13 @@ export default function SiteFooter({
           <nav className={styles.navCol} aria-label={t.accountNavLabel}>
             <h2 className={styles.colHeading}>{t.accountHeading}</h2>
             <ul className={styles.linkList}>
-              <li>
-                <Link href="/account" aria-current={currentRoute === "account" ? "page" : undefined}>
-                  {t.account}
-                </Link>
-              </li>
+              {showAccounts && (
+                <li>
+                  <Link href="/account" aria-current={currentRoute === "account" ? "page" : undefined}>
+                    {t.account}
+                  </Link>
+                </li>
+              )}
               <li>
                 {onOpenCart ? (
                   <button type="button" className={styles.inlineBtn} onClick={onOpenCart}>

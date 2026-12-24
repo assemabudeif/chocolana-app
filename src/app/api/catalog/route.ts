@@ -1,4 +1,5 @@
 import { errorResponse } from "@/lib/errors";
+import { getFeatureFlags } from "@/lib/feature-flags";
 import { db } from "@/lib/firebase-admin";
 import { serialize } from "@/lib/serialize";
 import { getStoreSettings } from "@/lib/settings";
@@ -29,6 +30,7 @@ export async function GET(req: Request) {
           ...(Array.isArray(p.tags) ? p.tags : []),
         ].some((v) => typeof v === "string" && v.toLowerCase().includes(search)));
     }
-    return Response.json({ categories, products, settings: await getStoreSettings() });
+    const [settings, flags] = await Promise.all([getStoreSettings(), getFeatureFlags()]);
+    return Response.json({ categories, products, settings, flags });
   } catch (err) { return errorResponse(err); }
 }

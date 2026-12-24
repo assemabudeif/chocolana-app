@@ -11,6 +11,11 @@ import {
   type CustomerOrderDetail,
   type CustomerOrderSummary,
 } from "@/lib/account-client";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import {
   applyLocalizedDocumentTitle,
@@ -89,6 +94,7 @@ export default function OrdersShell() {
   const [lang, setLang] = useState<Lang>("ar");
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
   const [settingsStatus, setSettingsStatus] = useState<FulfillmentCopyStatus>("loading");
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [orders, setOrders] = useState<CustomerOrderSummary[]>([]);
@@ -128,7 +134,8 @@ export default function OrdersShell() {
 
     fetch("/api/settings", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data: { settings?: StoreFulfillmentSettings }) => {
+      .then((data: { settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> }) => {
+        setFlags(normalizeFeatureFlags(data.flags));
         if (data.settings) {
           setSettings(data.settings);
           setSettingsStatus("ready");
@@ -246,6 +253,7 @@ export default function OrdersShell() {
         cartCount={cartCount}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
 
@@ -254,35 +262,46 @@ export default function OrdersShell() {
           <p className={styles.breadcrumb}>{t.eyebrow}</p>
           <h1 className={styles.title}>{t.title}</h1>
 
-          {authReady && !user && (
+          {settingsStatus !== "loading" && !flags.customerAccounts && !flags.orderTracking ? (
             <div className={styles.empty}>
-              <p>{t.signInPrompt}</p>
-              {guestAttemptExists && (
-                <button type="button" className={styles.secondaryBtn} onClick={() => void checkGuestReceipt()}>
-                  {t.checkGuestReceipt}
-                </button>
-              )}
-              {guestNote && <p className={styles.notice}>{guestNote}</p>}
-              {guestReceipt && (
-                <div className={styles.rowCard} style={{ width: "100%" }}>
-                  <strong>
-                    {t.orderNo} #{guestReceipt.orderNumber}
-                  </strong>
-                  <span>
-                    {localizeOrderStatus(lang, guestReceipt.status)} · {formatMoney(lang, guestReceipt.totalPiasters)}
-                  </span>
+              <p>{lang === "ar" ? "متابعة الطلبات غير متاحة حالياً." : "Order tracking is not available right now."}</p>
+              <Link href="/shop" className={styles.primaryBtn}>
+                {t.browseBtn}
+              </Link>
+            </div>
+          ) : (
+            <>
+              {authReady && !user && (
+                <div className={styles.empty}>
+                  <p>{t.signInPrompt}</p>
+                  {flags.orderTracking && guestAttemptExists && (
+                    <button type="button" className={styles.secondaryBtn} onClick={() => void checkGuestReceipt()}>
+                      {t.checkGuestReceipt}
+                    </button>
+                  )}
+                  {guestNote && <p className={styles.notice}>{guestNote}</p>}
+                  {guestReceipt && (
+                    <div className={styles.rowCard} style={{ width: "100%" }}>
+                      <strong>
+                        {t.orderNo} #{guestReceipt.orderNumber}
+                      </strong>
+                      <span>
+                        {localizeOrderStatus(lang, guestReceipt.status)} · {formatMoney(lang, guestReceipt.totalPiasters)}
+                      </span>
+                    </div>
+                  )}
+                  <div className={styles.actions}>
+                    {flags.customerAccounts && (
+                      <Link href="/account" className={styles.primaryBtn}>
+                        {t.signInBtn}
+                      </Link>
+                    )}
+                    <Link href="/shop" className={styles.secondaryBtn}>
+                      {t.browseBtn}
+                    </Link>
+                  </div>
                 </div>
               )}
-              <div className={styles.actions}>
-                <Link href="/account" className={styles.primaryBtn}>
-                  {t.signInBtn}
-                </Link>
-                <Link href="/shop" className={styles.secondaryBtn}>
-                  {t.browseBtn}
-                </Link>
-              </div>
-            </div>
-          )}
 
           {user && loading && <p role="status">{t.loading}</p>}
 
@@ -379,6 +398,8 @@ export default function OrdersShell() {
               )}
             </div>
           )}
+            </>
+          )}
         </section>
       </main>
 
@@ -388,6 +409,7 @@ export default function OrdersShell() {
         cartCount={cartCount}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
     </div>

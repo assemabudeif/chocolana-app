@@ -4,6 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
@@ -70,6 +75,7 @@ export default function FavoritesShell() {
   const [products, setProducts] = useState<Product[]>([]);
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
   const [settingsStatus, setSettingsStatus] = useState<FulfillmentCopyStatus>("loading");
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [cart, setCart] = useState<CartMap>({});
   const fav = useCustomerFavorites();
 
@@ -78,8 +84,9 @@ export default function FavoritesShell() {
     setCart(readStoredCart());
     fetch("/api/catalog", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data: { products?: Product[]; settings?: StoreFulfillmentSettings }) => {
+      .then((data: { products?: Product[]; settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> }) => {
         if (Array.isArray(data.products)) setProducts(data.products);
+        setFlags(normalizeFeatureFlags(data.flags));
         if (data.settings) {
           setSettings(data.settings);
           setSettingsStatus("ready");
@@ -121,6 +128,7 @@ export default function FavoritesShell() {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
 
@@ -129,91 +137,102 @@ export default function FavoritesShell() {
           <p className={styles.breadcrumb}>{t.eyebrow}</p>
           <h1 className={styles.title}>{t.title}</h1>
 
-          {fav.authReady &&
-            (fav.user ? (
-              <p className={styles.notice} style={{ marginBottom: 14 }}>
-                {t.signedInNote} <bdi>{fav.user.email}</bdi>
-              </p>
-            ) : (
-              <div className={styles.notice} style={{ marginBottom: 14 }}>
-                <span>{t.guestNote} </span>
-                <Link href="/account">
-                  <strong>{t.signInCta}</strong>
-                </Link>
-              </div>
-            ))}
-
-          {fav.mergeNotice && fav.mergeNotice.skipped > 0 && (
-            <p role="status" className={styles.notice} style={{ marginBottom: 14 }}>
-              {t.mergeSkippedPrefix} {formatCountForLang(fav.mergeNotice.added, lang)} {t.mergeSkippedMid}{" "}
-              {formatCountForLang(fav.mergeNotice.skipped, lang)} {t.mergeSkippedSuffix}
-            </p>
-          )}
-          {fav.error === "limit" && <p className={styles.alert}>{t.limitError}</p>}
-          {fav.error === "failed" && <p className={styles.alert}>{t.error}</p>}
-          {fav.loading && <p role="status">{t.loading}</p>}
-
-          {!fav.loading && !fav.favorites.length && (
+          {settingsStatus !== "loading" && !flags.customerAccounts ? (
             <div className={styles.empty}>
-              <p>{t.empty}</p>
+              <p>{lang === "ar" ? "قائمة المفضلة غير متاحة حالياً." : "Favorites are not available right now."}</p>
               <Link href="/shop" className={styles.primaryBtn}>
                 {t.browse}
               </Link>
             </div>
-          )}
+          ) : (
+            <>
+              {fav.authReady &&
+                (fav.user ? (
+                  <p className={styles.notice} style={{ marginBottom: 14 }}>
+                    {t.signedInNote} <bdi>{fav.user.email}</bdi>
+                  </p>
+                ) : (
+                  <div className={styles.notice} style={{ marginBottom: 14 }}>
+                    <span>{t.guestNote} </span>
+                    <Link href="/account">
+                      <strong>{t.signInCta}</strong>
+                    </Link>
+                  </div>
+                ))}
 
-          {!fav.loading && fav.favorites.length > 0 && (
-            <div className={styles.grid}>
-              {fav.favorites.map((entry) => {
-                const product = byId.get(entry.productId) ?? null;
-                const available = Boolean(entry.available && product && product.stock > 0 && !isMockOnlyProduct(product));
-                const title = product
-                  ? lang === "ar"
-                    ? product.nameAr
-                    : product.nameEn || product.nameAr
-                  : entry.productId;
-                return (
-                  <article key={entry.productId} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
-                    <div className={styles.badges}>
-                      {!entry.available || !product ? (
-                        <span className={styles.soldPill}>{t.unavailable}</span>
-                      ) : product.stock <= 0 ? (
-                        <span className={styles.soldPill}>{t.unavailable}</span>
-                      ) : null}
-                      {product && isDemoProduct(product) && <span className={styles.demoPill}>{t.demo}</span>}
-                    </div>
-                    {product && entry.available ? (
-                      <Link href={`/product/${encodeURIComponent(product.id)}`}>
-                        <strong>{title}</strong>
-                      </Link>
-                    ) : (
-                      <strong>{title}</strong>
-                    )}
-                    {product && <p className={styles.price}>{formatMoney(lang, product.pricePiasters)}</p>}
-                    <div className={styles.actions}>
-                      {product && available && (
-                        <button
-                          type="button"
-                          className={styles.primaryBtn}
-                          disabled={totalQty >= 30 || isMockOnlyProduct(product) || (cart[product.id] ?? 0) >= Math.min(product.stock, 10)}
-                          onClick={() => addItem(product)}
-                        >
-                          {t.addToCart}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.secondaryBtn}
-                        disabled={!fav.authReady || fav.loading}
-                        onClick={() => void fav.removeFavorite(entry.productId)}
-                      >
-                        {t.remove}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+              {fav.mergeNotice && fav.mergeNotice.skipped > 0 && (
+                <p role="status" className={styles.notice} style={{ marginBottom: 14 }}>
+                  {t.mergeSkippedPrefix} {formatCountForLang(fav.mergeNotice.added, lang)} {t.mergeSkippedMid}{" "}
+                  {formatCountForLang(fav.mergeNotice.skipped, lang)} {t.mergeSkippedSuffix}
+                </p>
+              )}
+              {fav.error === "limit" && <p className={styles.alert}>{t.limitError}</p>}
+              {fav.error === "failed" && <p className={styles.alert}>{t.error}</p>}
+              {fav.loading && <p role="status">{t.loading}</p>}
+
+              {!fav.loading && !fav.favorites.length && (
+                <div className={styles.empty}>
+                  <p>{t.empty}</p>
+                  <Link href="/shop" className={styles.primaryBtn}>
+                    {t.browse}
+                  </Link>
+                </div>
+              )}
+
+              {!fav.loading && fav.favorites.length > 0 && (
+                <div className={styles.grid}>
+                  {fav.favorites.map((entry) => {
+                    const product = byId.get(entry.productId) ?? null;
+                    const available = Boolean(entry.available && product && product.stock > 0 && !isMockOnlyProduct(product));
+                    const title = product
+                      ? lang === "ar"
+                        ? product.nameAr
+                        : product.nameEn || product.nameAr
+                      : entry.productId;
+                    return (
+                      <article key={entry.productId} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
+                        <div className={styles.badges}>
+                          {!entry.available || !product ? (
+                            <span className={styles.soldPill}>{t.unavailable}</span>
+                          ) : product.stock <= 0 ? (
+                            <span className={styles.soldPill}>{t.unavailable}</span>
+                          ) : null}
+                          {product && isDemoProduct(product) && <span className={styles.demoPill}>{t.demo}</span>}
+                        </div>
+                        {product && entry.available ? (
+                          <Link href={`/product/${encodeURIComponent(product.id)}`}>
+                            <strong>{title}</strong>
+                          </Link>
+                        ) : (
+                          <strong>{title}</strong>
+                        )}
+                        {product && <p className={styles.price}>{formatMoney(lang, product.pricePiasters)}</p>}
+                        <div className={styles.actions}>
+                          {product && available && (
+                            <button
+                              type="button"
+                              className={styles.primaryBtn}
+                              disabled={totalQty >= 30 || isMockOnlyProduct(product) || (cart[product.id] ?? 0) >= Math.min(product.stock, 10)}
+                              onClick={() => addItem(product)}
+                            >
+                              {t.addToCart}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            disabled={!fav.authReady || fav.loading}
+                            onClick={() => void fav.removeFavorite(entry.productId)}
+                          >
+                            {t.remove}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
         </section>
       </main>
@@ -224,6 +243,7 @@ export default function FavoritesShell() {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
     </div>

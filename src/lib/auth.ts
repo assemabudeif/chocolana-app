@@ -1,7 +1,9 @@
 import { ApiError } from "./errors";
 import { adminAuth, db } from "./firebase-admin";
+import { enforceRateLimit } from "./rate-limit";
 
 export async function requireAdmin(req: Request): Promise<{ uid: string; email?: string }> {
+  await enforceRateLimit("adminApi", req);
   const header = req.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) throw new ApiError(401, "UNAUTHORIZED", "Missing Bearer token");

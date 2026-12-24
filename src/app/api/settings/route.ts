@@ -1,4 +1,5 @@
 import { errorResponse } from "@/lib/errors";
+import { getFeatureFlags } from "@/lib/feature-flags";
 import { getStoreSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 // before confirmation. The server remains the pricing authority on POST /api/orders.
 export async function GET() {
   try {
-    return Response.json({ settings: await getStoreSettings() });
+    const [settings, flags] = await Promise.all([getStoreSettings(), getFeatureFlags()]);
+    return Response.json({ settings, flags });
   } catch (err) { return errorResponse(err); }
 }

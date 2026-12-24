@@ -5,6 +5,11 @@ import Link from "next/link";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
 import StoreInfo from "@/components/storefront/StoreInfo";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
 import {
   applyLocalizedDocumentTitle,
@@ -20,6 +25,7 @@ import styles from "./RouteShell.module.css";
 export default function InfoPagesView({ page }: { page: "about" | "contact" | "faq" }) {
   const [lang, setLang] = useState<Lang>("ar");
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [status, setStatus] = useState<FulfillmentCopyStatus>("loading");
   const [cartCount, setCartCount] = useState(0);
 
@@ -28,7 +34,8 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
     setCartCount(Object.values(readStoredCart()).reduce((a, b) => a + b, 0));
     fetch("/api/settings", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data: { settings?: StoreFulfillmentSettings }) => {
+      .then((data: { settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> }) => {
+        setFlags(normalizeFeatureFlags(data.flags));
         if (data.settings) {
           setSettings(data.settings);
           setStatus("ready");
@@ -54,6 +61,7 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
         cartCount={cartCount}
         settingsStatus={status}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
 
@@ -121,6 +129,7 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
         cartCount={cartCount}
         settingsStatus={status}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
     </div>

@@ -48,7 +48,13 @@ import {
 } from "@/lib/account-client";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
-import { applyLocalizedDocumentTitle, formatLocalizedDocumentTitle } from "@/lib/store-client-state";
+import { precheckAuthRateLimit } from "@/lib/auth-rate-limit-client";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
+import { applyLocalizedDocumentTitle, formatLocalizedDocumentTitle, writeStoredLang } from "@/lib/store-client-state";
 import {
   resolveAccountFulfillmentCopy,
   type FulfillmentCopyStatus,
@@ -388,6 +394,7 @@ export default function AccountPortal() {
   const [deletionError, setDeletionError] = useState<string | null>(null);
   const [storeSettings, setStoreSettings] = useState<StoreFulfillmentSettings | null>(null);
   const [storeSettingsStatus, setStoreSettingsStatus] = useState<FulfillmentCopyStatus>("loading");
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
 
   const t = copy[lang];
 
@@ -412,8 +419,9 @@ export default function AccountPortal() {
     fetch("/api/settings", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error("settings fetch failed");
-        const data = (await res.json()) as { settings?: StoreFulfillmentSettings };
+        const data = (await res.json()) as { settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> };
         if (!active) return;
+        setFlags(normalizeFeatureFlags(data.flags));
         if (data.settings) {
           setStoreSettings(data.settings);
           setStoreSettingsStatus("ready");
@@ -435,11 +443,7 @@ export default function AccountPortal() {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     const stopTitleSync = applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("account", lang));
     if (langReady) {
-      try {
-        localStorage.setItem("chocolana-language", lang);
-      } catch {
-        /* storage unavailable */
-      }
+      writeStoredLang(lang);
     }
     return stopTitleSync;
   }, [lang, langReady]);
@@ -559,6 +563,11 @@ export default function AccountPortal() {
 
     setAuthBusy(true);
     try {
+      const rl = await precheckAuthRateLimit("account_login", authEmail.trim());
+      if (!rl.ok) {
+        setAuthBanner({ kind: "error", text: rl.message });
+        return;
+      }
       const auth = clientAuth();
       auth.languageCode = lang;
       await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
@@ -591,6 +600,11 @@ export default function AccountPortal() {
 
     setAuthBusy(true);
     try {
+      const rl = await precheckAuthRateLimit("account_login", authEmail.trim());
+      if (!rl.ok) {
+        setAuthBanner({ kind: "error", text: rl.message });
+        return;
+      }
       const auth = clientAuth();
       auth.languageCode = lang;
       const cred = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
@@ -648,6 +662,11 @@ export default function AccountPortal() {
 
     setAuthBusy(true);
     try {
+      const rl = await precheckAuthRateLimit("account_login", authEmail.trim());
+      if (!rl.ok) {
+        setAuthBanner({ kind: "error", text: rl.message });
+        return;
+      }
       const auth = clientAuth();
       auth.languageCode = lang;
       await sendPasswordResetEmail(auth, authEmail.trim());
@@ -923,6 +942,7 @@ export default function AccountPortal() {
         currentRoute="account"
         settingsStatus={storeSettingsStatus}
         settings={storeSettings}
+        flags={flags}
         onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
       />
 
@@ -969,10 +989,14 @@ export default function AccountPortal() {
           </p>
         )}
 
-        {authInitializing ? (
+        {authInitializing || storeSettingsStatus === "loading" ? (
           <div className={styles.card} role="status">
             <p>{t.loadingAccount}</p>
           </div>
+        ) : !flags.customerAccounts ? (
+          <section className={styles.card}>
+            <p>{lang === "ar" ? "خدمة حسابات العملاء غير مفعلة حالياً." : "Customer accounts are not enabled right now."}</p>
+          </section>
         ) : !user ? (
           <div className={styles.authShell}>
             <section className={styles.card}>
@@ -1775,6 +1799,7 @@ export default function AccountPortal() {
         currentRoute="account"
         settingsStatus={storeSettingsStatus}
         settings={storeSettings}
+        flags={flags}
         onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
       />
     </div>

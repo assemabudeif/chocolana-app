@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
@@ -76,6 +81,7 @@ export default function ProductDetailShell({ id }: { id: string }) {
   const [cart, setCart] = useState<CartMap>({});
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
   const [settingsStatus, setSettingsStatus] = useState<FulfillmentCopyStatus>("loading");
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [addedNote, setAddedNote] = useState(false);
   const [qty, setQty] = useState(1);
   const [imgFailed, setImgFailed] = useState(false);
@@ -139,10 +145,11 @@ export default function ProductDetailShell({ id }: { id: string }) {
     fetch("/api/settings", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error("Settings failed");
-        return (await res.json()) as { settings?: StoreFulfillmentSettings };
+        return (await res.json()) as { settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> };
       })
       .then((data) => {
         if (!active) return;
+        setFlags(normalizeFeatureFlags(data.flags));
         if (data.settings) {
           setSettings(data.settings);
           setSettingsStatus("ready");
@@ -176,6 +183,7 @@ export default function ProductDetailShell({ id }: { id: string }) {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
       />
 
@@ -268,15 +276,17 @@ export default function ProductDetailShell({ id }: { id: string }) {
                   >
                     {addedNote ? `${t.added} (${formatCountForLang(cart[product.id] ?? 0, lang)})` : t.addToCart}
                   </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    disabled={!fav.authReady || fav.loading}
-                    aria-pressed={isFav}
-                    onClick={() => void fav.toggleFavorite(product.id)}
-                  >
-                    {isFav ? t.savedFav : t.saveFav}
-                  </button>
+                  {flags.customerAccounts && (
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      disabled={!fav.authReady || fav.loading}
+                      aria-pressed={isFav}
+                      onClick={() => void fav.toggleFavorite(product.id)}
+                    >
+                      {isFav ? t.savedFav : t.saveFav}
+                    </button>
+                  )}
                   <Link href="/cart" className={styles.secondaryBtn}>
                     {t.viewCart}
                   </Link>
@@ -293,6 +303,7 @@ export default function ProductDetailShell({ id }: { id: string }) {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
       />
     </div>

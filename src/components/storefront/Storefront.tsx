@@ -6,6 +6,11 @@ import { useRouter } from "next/navigation";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
 import StoreInfo, { CatalogDemoNotice } from "@/components/storefront/StoreInfo";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
@@ -18,6 +23,7 @@ import {
   isSafeImageUrl,
   readStoredCart,
   writeStoredCart,
+  writeStoredLang,
   type CartMap,
   type CatalogSort,
   type Lang,
@@ -33,9 +39,10 @@ type Settings = {
   deliveryCityAr: string;
   deliveryCityEn: string;
   pickupEnabled: boolean;
+  whatsappPhone?: string | null;
   currency: "EGP";
 };
-type Catalog = { categories: Category[]; products: Product[]; settings: Settings };
+type Catalog = { categories: Category[]; products: Product[]; settings: Settings; flags?: Partial<FeatureFlags> };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { cache: "no-store", ...init });
@@ -366,9 +373,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
       formatLocalizedDocumentTitle(mode === "shop" ? "shop" : "storefront", lang),
     );
     if (ready) {
-      try {
-        localStorage.setItem("chocolana-language", lang);
-      } catch {}
+      writeStoredLang(lang);
     }
     return stopTitleSync;
   }, [lang, ready, mode]);
@@ -400,6 +405,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   const results = filterAndSortCatalogProducts(products, { categoryId: category, search, sort });
   const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
   const settings = catalog?.settings;
+  const flags = catalog?.flags ? normalizeFeatureFlags(catalog.flags) : DEFAULT_FEATURE_FLAGS;
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : loadError || !settings ? "error" : "ready";
   const fulfillmentCopy = resolveFulfillmentCopy(lang, settingsStatus, settings);
   const detailMaxAdd = detail ? getMaxAddableQty(cart, detail) : 0;
@@ -440,6 +446,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onOpenCart={() => router.push("/cart")}
         onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
       />
@@ -607,16 +614,18 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                           {isDemo && <small className={styles.demoPriceTag}>{t.demoPriceNote}</small>}
                         </div>
                         <div style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                          <button
-                            type="button"
-                            className={styles.detailsBtn}
-                            disabled={!fav.authReady || fav.loading}
-                            aria-pressed={fav.isFavorite(p.id)}
-                            aria-label={`${name(p)} — ${fav.isFavorite(p.id) ? t.savedFav : t.saveFav}`}
-                            onClick={() => void fav.toggleFavorite(p.id)}
-                          >
-                            {fav.isFavorite(p.id) ? "♥" : "♡"}
-                          </button>
+                          {flags.customerAccounts && (
+                            <button
+                              type="button"
+                              className={styles.detailsBtn}
+                              disabled={!fav.authReady || fav.loading}
+                              aria-pressed={fav.isFavorite(p.id)}
+                              aria-label={`${name(p)} — ${fav.isFavorite(p.id) ? t.savedFav : t.saveFav}`}
+                              onClick={() => void fav.toggleFavorite(p.id)}
+                            >
+                              {fav.isFavorite(p.id) ? "♥" : "♡"}
+                            </button>
+                          )}
                           <button type="button" className={styles.detailsBtn} onClick={() => void showDetail(p.id)}>
                             {t.view}
                           </button>
@@ -646,6 +655,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onOpenCart={() => router.push("/cart")}
         onToggleLanguage={() => setLang(lang === "ar" ? "en" : "ar")}
       />

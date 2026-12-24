@@ -4,6 +4,7 @@ import type { Product } from "@/lib/types";
 
 export const CART_STORAGE_KEY = "chocolana-cart";
 export const LANG_STORAGE_KEY = "chocolana-language";
+export const LANG_UPDATED_EVENT = "chocolana-language-updated";
 export const GUEST_FAVORITES_STORAGE_KEY = "chocolana-favorites-guest";
 export const LEGACY_FAVORITES_STORAGE_KEY = "chocolana-favorites";
 export const ORDER_ATTEMPT_STORAGE_KEY = "chocolana-order-attempt";
@@ -47,6 +48,9 @@ export function writeStoredLang(lang: Lang) {
   try {
     localStorage.setItem(LANG_STORAGE_KEY, lang);
   } catch {}
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(LANG_UPDATED_EVENT, { detail: lang }));
+  }
 }
 
 export function readStoredCart(): CartMap {

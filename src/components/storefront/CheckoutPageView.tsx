@@ -6,6 +6,11 @@ import type { User } from "firebase/auth";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
 import { fetchAddresses, fetchProfile, type CustomerAddress } from "@/lib/account-client";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import {
   applyLocalizedDocumentTitle,
@@ -164,6 +169,7 @@ export default function CheckoutPageView() {
   const [cart, setCart] = useState<CartMap>({});
   const [products, setProducts] = useState<Product[]>([]);
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -190,8 +196,9 @@ export default function CheckoutPageView() {
     try {
       const res = await fetch("/api/catalog", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed catalog");
-      const data = (await res.json()) as { products?: Product[]; settings?: StoreFulfillmentSettings };
+      const data = (await res.json()) as { products?: Product[]; settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> };
       setProducts(Array.isArray(data.products) ? data.products : []);
+      setFlags(normalizeFeatureFlags(data.flags));
       if (data.settings) {
         setSettings(data.settings);
         setFulfillment(data.settings.pickupEnabled ? "pickup" : "delivery");
@@ -479,6 +486,7 @@ export default function CheckoutPageView() {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
 
@@ -505,7 +513,7 @@ export default function CheckoutPageView() {
               {t.total}: {formatMoney(lang, confirmation.totalPiasters)} • {t.cashAtHandover}
             </p>
             <div className={styles.actions}>
-              {confirmation.customerLinked && (
+              {confirmation.customerLinked && (flags.customerAccounts || flags.orderTracking) && (
                 <Link href="/orders" className={styles.primaryBtn}>
                   {t.viewOrders}
                 </Link>
@@ -519,7 +527,7 @@ export default function CheckoutPageView() {
           <section className={styles.card}>
             <h1 className={styles.title}>{t.title}</h1>
 
-            {hasAttempt && (
+            {hasAttempt && flags.orderTracking && (
               <div className={styles.notice} style={{ marginBottom: 14 }}>
                 <button type="button" className={styles.secondaryBtn} disabled={busy} onClick={() => {
                     if (!authReady || operationRef.current) return;
@@ -540,14 +548,14 @@ export default function CheckoutPageView() {
               <p className={styles.notice} style={{ marginBottom: 14 }}>
                 {t.signedInAs} <bdi>{user.email}</bdi>
               </p>
-            ) : (
+            ) : flags.customerAccounts ? (
               <div className={styles.notice} style={{ marginBottom: 14 }}>
                 <span>{t.guestNotice} </span>
                 <Link href="/account">
                   <strong>{t.signInLink}</strong>
                 </Link>
               </div>
-            )}
+            ) : null}
 
             {errorMsg && <p className={styles.alert} role="alert">{errorMsg}</p>}
 
@@ -696,6 +704,7 @@ export default function CheckoutPageView() {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
     </div>

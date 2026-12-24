@@ -1,5 +1,7 @@
 import { ApiError, errorResponse } from './errors';
+import { requireFeatureFlag } from './feature-flags';
 import { adminAuth, db } from './firebase-admin';
+import { enforceRateLimit } from './rate-limit';
 import { Timestamp, type DocumentData, type QueryDocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import type { AddressData, AddressPatch, ProfilePatch } from './account-validation';
 
@@ -10,6 +12,8 @@ const headers = {'Cache-Control':'private, no-store'};
 export function accountJson(data: unknown, status=200) { return Response.json(data,{status,headers}); }
 export function accountError(error:unknown) { const r=errorResponse(error);r.headers.set('Cache-Control','private, no-store');return r; }
 export async function requireCustomer(req: Request): Promise<CustomerIdentity> {
+  await requireFeatureFlag('customerAccounts');
+  await enforceRateLimit('accountApi', req);
   const header=req.headers.get('authorization')??'';
   const token=header.startsWith('Bearer ')?header.slice(7):'';
   if(!token)throw new ApiError(401,'UNAUTHORIZED','Missing Bearer token');
@@ -23,6 +27,9 @@ export async function optionalCustomer(req: Request): Promise<CustomerIdentity |
   // Only a genuinely absent header means guest. A present-but-empty (or
   // malformed) Authorization header must fail as 401, never downgrade to guest.
   if (!req.headers.has('authorization')) return null;
+  const header = req.headers.get('authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Missing Bearer token');
   return requireCustomer(req);
 }
 function userRef(id:CustomerIdentity) { return db().collection('users').doc(id.uid); }

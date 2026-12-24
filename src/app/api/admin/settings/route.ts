@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { badRequest, errorResponse } from "@/lib/errors";
 import { db } from "@/lib/firebase-admin";
-import { getStoreSettings } from "@/lib/settings";
+import { getStoreSettings, parseWhatsappPhoneInput } from "@/lib/settings";
 import { DELIVERY_CITY_AR, DELIVERY_CITY_EN } from "@/lib/validation";
 import { Timestamp } from "firebase-admin/firestore";
 
@@ -25,6 +25,9 @@ export async function PATCH(req: Request) {
         throw badRequest("deliveryFeePiasters must be null or a non-negative integer");
       }
       patch.deliveryFeePiasters = body.deliveryFeePiasters;
+    }
+    if (body.whatsappPhone !== undefined) {
+      patch.whatsappPhone = parseWhatsappPhoneInput(body.whatsappPhone);
     }
     for (const f of ["orderingOpen", "pickupEnabled"] as const) {
       if (body[f] !== undefined) {

@@ -5,6 +5,11 @@ import Link from "next/link";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
 import { CatalogDemoNotice } from "@/components/storefront/StoreInfo";
+import {
+  DEFAULT_FEATURE_FLAGS,
+  normalizeFeatureFlags,
+  type FeatureFlags,
+} from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
@@ -92,6 +97,7 @@ export default function CategoryView({ id }: { id: string }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
+  const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
@@ -109,10 +115,12 @@ export default function CategoryView({ id }: { id: string }) {
         categories?: Category[];
         products?: Product[];
         settings?: StoreFulfillmentSettings;
+        flags?: Partial<FeatureFlags>;
       };
       setCategories(Array.isArray(data.categories) ? data.categories : []);
       setProducts(Array.isArray(data.products) ? data.products : []);
       setSettings(data.settings ?? null);
+      setFlags(normalizeFeatureFlags(data.flags));
     } catch {
       setError(true);
     } finally {
@@ -179,6 +187,7 @@ export default function CategoryView({ id }: { id: string }) {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
 
@@ -299,15 +308,17 @@ export default function CategoryView({ id }: { id: string }) {
                           >
                             {t.addToCart}
                           </button>
-                          <button
-                            type="button"
-                            className={styles.secondaryBtn}
-                            disabled={!fav.authReady || fav.loading}
-                            aria-pressed={saved}
-                            onClick={() => void fav.toggleFavorite(p.id)}
-                          >
-                            {saved ? t.savedFav : t.addFav}
-                          </button>
+                          {flags.customerAccounts && (
+                            <button
+                              type="button"
+                              className={styles.secondaryBtn}
+                              disabled={!fav.authReady || fav.loading}
+                              aria-pressed={saved}
+                              onClick={() => void fav.toggleFavorite(p.id)}
+                            >
+                              {saved ? t.savedFav : t.addFav}
+                            </button>
+                          )}
                         </div>
                       </article>
                     );
@@ -325,6 +336,7 @@ export default function CategoryView({ id }: { id: string }) {
         cartCount={totalQty}
         settingsStatus={settingsStatus}
         settings={settings}
+        flags={flags}
         onToggleLanguage={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
       />
     </div>

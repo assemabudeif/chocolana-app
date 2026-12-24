@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatCountForLang } from "@/lib/format";
+import type { FeatureFlags } from "@/lib/feature-flags-shared";
 import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
 import {
   resolveFulfillmentCopy,
@@ -29,6 +30,7 @@ export interface SiteHeaderProps {
   cartCount?: number;
   settingsStatus?: FulfillmentCopyStatus;
   settings?: StoreFulfillmentSettings | null;
+  flags?: FeatureFlags;
   onOpenCart?: () => void;
   onToggleLanguage: () => void;
 }
@@ -114,10 +116,13 @@ export default function SiteHeader({
   cartCount = 0,
   settingsStatus = "loading",
   settings = null,
+  flags,
   onOpenCart,
   onToggleLanguage,
 }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const showAccounts = flags ? flags.customerAccounts : true;
+  const showOrders = flags ? flags.customerAccounts || flags.orderTracking : true;
   const t = headerCopy[lang];
   const fulfillment = resolveFulfillmentCopy(lang, settingsStatus, settings);
 
@@ -169,12 +174,16 @@ export default function SiteHeader({
             <Link href="/shop" aria-current={currentRoute === "shop" || currentRoute === "category" ? "page" : undefined}>
               {t.shop}
             </Link>
-            <Link href="/favorites" aria-current={currentRoute === "favorites" ? "page" : undefined}>
-              {t.favorites}
-            </Link>
-            <Link href="/orders" aria-current={currentRoute === "orders" ? "page" : undefined}>
-              {t.orders}
-            </Link>
+            {showAccounts && (
+              <Link href="/favorites" aria-current={currentRoute === "favorites" ? "page" : undefined}>
+                {t.favorites}
+              </Link>
+            )}
+            {showOrders && (
+              <Link href="/orders" aria-current={currentRoute === "orders" ? "page" : undefined}>
+                {t.orders}
+              </Link>
+            )}
             <Link href="/about" aria-current={currentRoute === "about" ? "page" : undefined}>
               {t.about}
             </Link>
@@ -184,9 +193,11 @@ export default function SiteHeader({
             <Link href="/faq" aria-current={currentRoute === "faq" ? "page" : undefined}>
               {t.faq}
             </Link>
-            <Link href="/account" aria-current={currentRoute === "account" ? "page" : undefined}>
-              {t.account}
-            </Link>
+            {showAccounts && (
+              <Link href="/account" aria-current={currentRoute === "account" ? "page" : undefined}>
+                {t.account}
+              </Link>
+            )}
           </nav>
 
           <div className={styles.actions}>
@@ -256,20 +267,24 @@ export default function SiteHeader({
               >
                 {t.cart} ({formatCountForLang(cartCount, lang)})
               </Link>
-              <Link
-                href="/favorites"
-                aria-current={currentRoute === "favorites" ? "page" : undefined}
-                onClick={() => setMenuOpen(false)}
-              >
-                {t.favorites}
-              </Link>
-              <Link
-                href="/orders"
-                aria-current={currentRoute === "orders" ? "page" : undefined}
-                onClick={() => setMenuOpen(false)}
-              >
-                {t.orders}
-              </Link>
+              {showAccounts && (
+                <Link
+                  href="/favorites"
+                  aria-current={currentRoute === "favorites" ? "page" : undefined}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t.favorites}
+                </Link>
+              )}
+              {showOrders && (
+                <Link
+                  href="/orders"
+                  aria-current={currentRoute === "orders" ? "page" : undefined}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t.orders}
+                </Link>
+              )}
               <Link
                 href="/about"
                 aria-current={currentRoute === "about" ? "page" : undefined}
@@ -291,13 +306,15 @@ export default function SiteHeader({
               >
                 {t.faq}
               </Link>
-              <Link
-                href="/account"
-                aria-current={currentRoute === "account" ? "page" : undefined}
-                onClick={() => setMenuOpen(false)}
-              >
-                {t.account}
-              </Link>
+              {showAccounts && (
+                <Link
+                  href="/account"
+                  aria-current={currentRoute === "account" ? "page" : undefined}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t.account}
+                </Link>
+              )}
               <a
                 href={CHOCOLANA_OFFICIAL_FACEBOOK_URL}
                 target="_blank"
