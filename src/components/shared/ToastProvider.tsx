@@ -14,6 +14,7 @@ import {
 import { LANG_UPDATED_EVENT, readStoredLang, type Lang } from "@/lib/store-client-state";
 import {
   addToastToQueue,
+  applyToastHoldTransition,
   DEFAULT_MAX_TOASTS,
   getToastDurationMs,
   removeToastFromQueue,
@@ -21,6 +22,7 @@ import {
   type ToastAction,
   type ToastItem,
   type ToastKind,
+  type ToastTimerHoldState,
 } from "@/lib/toast-copy";
 import styles from "./ToastProvider.module.css";
 
@@ -52,11 +54,8 @@ const fallbackToastContext: ToastContextValue = {
 
 const ToastContext = createContext<ToastContextValue>(fallbackToastContext);
 
-type TimerEntry = {
+type TimerEntry = ToastTimerHoldState & {
   timeoutId: ReturnType<typeof setTimeout> | null;
-  startedAt: number;
-  remainingMs: number;
-  paused: boolean;
 };
 
 function ToastIcon({ kind }: { kind: ToastKind }) {
@@ -89,6 +88,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [lang, setLang] = useState<Lang>("ar");
   const counterRef = useRef(0);
+  const queueRef = useRef<ToastItem[]>([]);
   const timersRef = useRef<Map<string, TimerEntry>>(new Map());
 
   useEffect(() => {
@@ -140,7 +140,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback(
     (id: string) => {
       clearTimer(id);
-      setToasts((prev) => removeToastFromQueue(prev, id));
+      const next = removeToastFromQueue(queueRef.current, id);
+      queueRef.current = next;
+      setToasts(next);
     },
     [clearTimer],
   );
@@ -150,47 +152,55 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (entry.timeoutId !== null) clearTimeout(entry.timeoutId);
     });
     timersRef.current.clear();
+    queueRef.current = [];
     setToasts([]);
   }, []);
 
   const scheduleTimer = useCallback(
     (id: string, durationMs: number) => {
+      const existing = timersRef.current.get(id);
+      const hovered = existing?.hovered ?? false;
+      const focused = existing?.focused ?? false;
       clearTimer(id);
+
       const startedAt = Date.now();
-      const timeoutId = setTimeout(() => {
-        dismiss(id);
-      }, durationMs);
+      const held = hovered || focused;
+      const timeoutId = held
+        ? null
+        : setTimeout(() => {
+            dismiss(id);
+          }, durationMs);
+
       timersRef.current.set(id, {
         timeoutId,
         startedAt,
         remainingMs: durationMs,
-        paused: false,
+        paused: held,
+        hovered,
+        focused,
       });
     },
     [clearTimer, dismiss],
   );
 
-  const pauseTimer = useCallback((id: string) => {
-    const entry = timersRef.current.get(id);
-    if (!entry || entry.paused) return;
-    if (entry.timeoutId !== null) {
-      clearTimeout(entry.timeoutId);
-    }
-    const elapsed = Date.now() - entry.startedAt;
-    entry.timeoutId = null;
-    entry.remainingMs = Math.max(250, entry.remainingMs - elapsed);
-    entry.paused = true;
-  }, []);
-
-  const resumeTimer = useCallback(
-    (id: string) => {
+  const updateHold = useCallback(
+    (id: string, patch: Partial<Pick<ToastTimerHoldState, "hovered" | "focused">>) => {
       const entry = timersRef.current.get(id);
-      if (!entry || !entry.paused) return;
-      entry.paused = false;
-      entry.startedAt = Date.now();
-      entry.timeoutId = setTimeout(() => {
-        dismiss(id);
-      }, entry.remainingMs);
+      if (!entry) return;
+      const { nextState, action } = applyToastHoldTransition(entry, patch, Date.now());
+      if (action === "pause" && entry.timeoutId !== null) {
+        clearTimeout(entry.timeoutId);
+      }
+      let nextTimeoutId = action === "pause" ? null : entry.timeoutId;
+      if (action === "resume") {
+        nextTimeoutId = setTimeout(() => {
+          dismiss(id);
+        }, nextState.remainingMs);
+      }
+      timersRef.current.set(id, {
+        ...nextState,
+        timeoutId: nextTimeoutId,
+      });
     },
     [dismiss],
   );
@@ -201,22 +211,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (!cleanMessage) return;
       const nextId = `toast-${++counterRef.current}`;
       const durationMs = getToastDurationMs(kind);
-      let activeId = nextId;
-      let evicted: string[] = [];
+      const res = addToastToQueue(
+        queueRef.current,
+        { id: nextId, kind, message: cleanMessage, action },
+        DEFAULT_MAX_TOASTS,
+      );
+      queueRef.current = res.nextQueue;
+      setToasts(res.nextQueue);
 
-      setToasts((prev) => {
-        const res = addToastToQueue(
-          prev,
-          { id: nextId, kind, message: cleanMessage, action },
-          DEFAULT_MAX_TOASTS,
-        );
-        activeId = res.activeId;
-        evicted = res.evictedIds;
-        return res.nextQueue;
-      });
-
-      evicted.forEach((id) => clearTimer(id));
-      scheduleTimer(activeId, durationMs);
+      res.evictedIds.forEach((id) => clearTimer(id));
+      scheduleTimer(res.activeId, durationMs);
     },
     [clearTimer, scheduleTimer],
   );
@@ -259,7 +263,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const alertToasts = toasts.filter((t) => t.kind === "error");
   const dir = lang === "ar" ? "rtl" : "ltr";
 
-  const renderToast = (item: ToastItem, semanticRole: "status" | "alert") => {
+  const renderToast = (item: ToastItem, semanticRole?: "alert") => {
     const kindClass =
       item.kind === "success"
         ? styles.toastSuccess
@@ -269,18 +273,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
     const handleBlur = (e: FocusEvent<HTMLDivElement>) => {
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-        resumeTimer(item.id);
+        updateHold(item.id, { focused: false });
       }
     };
 
     return (
       <div
         key={item.id}
-        role={semanticRole}
+        {...(semanticRole ? { role: semanticRole } : {})}
         className={`${styles.toast} ${kindClass}`}
-        onMouseEnter={() => pauseTimer(item.id)}
-        onMouseLeave={() => resumeTimer(item.id)}
-        onFocusCapture={() => pauseTimer(item.id)}
+        onMouseEnter={() => updateHold(item.id, { hovered: true })}
+        onMouseLeave={() => updateHold(item.id, { hovered: false })}
+        onFocusCapture={() => updateHold(item.id, { focused: true })}
         onBlurCapture={handleBlur}
       >
         <span className={styles.iconBadge}>
@@ -316,9 +320,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className={styles.viewport} dir={dir}>
         <div className={styles.region} aria-live="polite" aria-relevant="additions text">
-          {politeToasts.map((item) => renderToast(item, "status"))}
+          {politeToasts.map((item) => renderToast(item))}
         </div>
-        <div className={styles.region} aria-live="assertive" aria-atomic="true" aria-relevant="additions text">
+        <div className={styles.region}>
           {alertToasts.map((item) => renderToast(item, "alert"))}
         </div>
       </div>

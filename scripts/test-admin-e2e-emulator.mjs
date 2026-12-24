@@ -186,7 +186,7 @@ try {
   assert.equal(await label(a, "Delivery city (fixed)").inputValue(), "Mallawi");
   await a.locator("form input[inputmode=decimal]").fill("25.00");
   await btn(a, "Save settings").click();
-  await a.getByRole("status").filter({ hasText: "Changes saved" }).waitFor();
+  await a.locator('[aria-live="polite"]').getByText("Changes saved", { exact: true }).waitFor();
   assert.equal((await db.collection("settings").doc("store").get()).data().deliveryFeePiasters, 2500);
   pass("admin delivery settings persist");
 

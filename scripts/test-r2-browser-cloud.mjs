@@ -116,12 +116,20 @@ try{
  await btn(p,"QA Related Treat — 2").click();
  assert.equal(await btn(p,"QA Related Treat — 2").getAttribute("aria-current"),"true");
  await btn(p,"Quick add to cart").click();
- await p.getByRole("status").filter({hasText:"Added to cart"}).waitFor();
+ const addedToast=p.locator('[aria-live="polite"] > div').filter({hasText:"Added to cart"});
+ await addedToast.waitFor();
+ assert.equal(await addedToast.getAttribute("role"),null);
+ // Regression (#679/#680): hover + focus overlap must stay paused when only pointer leaves
+ await addedToast.hover();
+ await addedToast.getByRole("button",{name:"Close",exact:true}).focus();
+ await p.mouse.move(0,0);
+ await p.waitForTimeout(4500);
+ assert.equal(await addedToast.isVisible(),true);
  await p.keyboard.press("Escape");
  await waitForCart(p,"qa-rel",1);
  await ready(p,"/cart");
  await btn(p,"Remove").click();
- await p.getByRole("status").filter({hasText:"Removed from cart"}).waitFor();
+ await p.locator('[aria-live="polite"] > div').filter({hasText:"Removed from cart"}).waitFor();
  await btn(p,"Undo").click();
  await waitForCart(p,"qa-rel",1);
  pass("PDP sticky bar, gallery thumbnails, related items, and cart undo toast work on mobile");

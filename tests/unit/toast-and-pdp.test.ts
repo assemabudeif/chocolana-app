@@ -7,6 +7,7 @@ import {
 } from "../../src/lib/product-detail-helpers";
 import {
   addToastToQueue,
+  applyToastHoldTransition,
   DEFAULT_MAX_TOASTS,
   getCartLimitToastMessage,
   getFavoriteToastPayload,
@@ -15,6 +16,7 @@ import {
   removeToastFromQueue,
   toastCopy,
   type ToastItem,
+  type ToastTimerHoldState,
 } from "../../src/lib/toast-copy";
 import type { Product } from "../../src/lib/types";
 
@@ -111,6 +113,50 @@ describe("Toast copy and pure queue behavior", () => {
     expect(getFavoriteToastPayload("limit", "en")?.kind).toBe("error");
     expect(toastCopy.admin.saved.en).toBe("Changes saved");
     expect(toastCopy.admin.saveFailed.en).toBe("Couldn't save. Check the details and try again.");
+  });
+
+  it("keeps toast timer paused across overlapping hover and focus until both clear", () => {
+    const initial: ToastTimerHoldState = {
+      hovered: false,
+      focused: false,
+      paused: false,
+      startedAt: 1000,
+      remainingMs: 4000,
+    };
+
+    // Hover then focus, then un-hover while still focused
+    const h1 = applyToastHoldTransition(initial, { hovered: true }, 2000);
+    expect(h1.action).toBe("pause");
+    expect(h1.nextState.remainingMs).toBe(3000);
+
+    const f1 = applyToastHoldTransition(h1.nextState, { focused: true }, 2500);
+    expect(f1.action).toBe("none");
+    expect(f1.nextState.paused).toBe(true);
+
+    const leaveStillFocused = applyToastHoldTransition(f1.nextState, { hovered: false }, 7000);
+    expect(leaveStillFocused.action).toBe("none");
+    expect(leaveStillFocused.nextState.paused).toBe(true);
+    expect(leaveStillFocused.nextState.focused).toBe(true);
+
+    const blurCleared = applyToastHoldTransition(leaveStillFocused.nextState, { focused: false }, 8000);
+    expect(blurCleared.action).toBe("resume");
+    expect(blurCleared.nextState.paused).toBe(false);
+    expect(blurCleared.nextState.remainingMs).toBe(3000);
+
+    // Reverse order: focus then hover, then blur while still hovered
+    const f2 = applyToastHoldTransition(initial, { focused: true }, 2200);
+    expect(f2.action).toBe("pause");
+    const h2 = applyToastHoldTransition(f2.nextState, { hovered: true }, 2400);
+    expect(h2.action).toBe("none");
+
+    const blurStillHovered = applyToastHoldTransition(h2.nextState, { focused: false }, 7500);
+    expect(blurStillHovered.action).toBe("none");
+    expect(blurStillHovered.nextState.paused).toBe(true);
+    expect(blurStillHovered.nextState.hovered).toBe(true);
+
+    const leaveCleared = applyToastHoldTransition(blurStillHovered.nextState, { hovered: false }, 8500);
+    expect(leaveCleared.action).toBe("resume");
+    expect(leaveCleared.nextState.paused).toBe(false);
   });
 });
 

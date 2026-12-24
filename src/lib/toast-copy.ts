@@ -175,3 +175,61 @@ export function getFavoriteToastPayload(
   }
   return null;
 }
+
+export type ToastTimerHoldState = {
+  hovered: boolean;
+  focused: boolean;
+  paused: boolean;
+  startedAt: number;
+  remainingMs: number;
+};
+
+/**
+ * Transitions independent hover/focus hold flags and emits a timer pause/resume action
+ * only when the combined hold state (hovered || focused) changes.
+ */
+export function applyToastHoldTransition(
+  state: ToastTimerHoldState,
+  patch: Partial<Pick<ToastTimerHoldState, "hovered" | "focused">>,
+  nowMs: number,
+): { nextState: ToastTimerHoldState; action: "pause" | "resume" | "none" } {
+  const nextHovered = patch.hovered ?? state.hovered;
+  const nextFocused = patch.focused ?? state.focused;
+  const shouldHold = nextHovered || nextFocused;
+
+  if (shouldHold && !state.paused) {
+    const elapsed = Math.max(0, nowMs - state.startedAt);
+    return {
+      nextState: {
+        ...state,
+        hovered: nextHovered,
+        focused: nextFocused,
+        paused: true,
+        remainingMs: Math.max(250, state.remainingMs - elapsed),
+      },
+      action: "pause",
+    };
+  }
+
+  if (!shouldHold && state.paused) {
+    return {
+      nextState: {
+        ...state,
+        hovered: false,
+        focused: false,
+        paused: false,
+        startedAt: nowMs,
+      },
+      action: "resume",
+    };
+  }
+
+  return {
+    nextState: {
+      ...state,
+      hovered: nextHovered,
+      focused: nextFocused,
+    },
+    action: "none",
+  };
+}

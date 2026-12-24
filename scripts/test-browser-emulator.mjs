@@ -163,7 +163,7 @@ try {
   assert.equal(await byLabel(owner, "Delivery city (fixed)").inputValue(), "Mallawi");
   await owner.locator("form input[inputmode=decimal]").fill("25.00");
   await button(owner, "Save settings").click();
-  await owner.getByRole("status").filter({ hasText: "Changes saved" }).waitFor();
+  await owner.locator('[aria-live="polite"]').getByText("Changes saved", { exact: true }).waitFor();
   pass("admin delivery settings persisted");
 
   // Storefront R2 flow via /shop, /product/[id], /cart, and /checkout routes
