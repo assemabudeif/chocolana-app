@@ -134,7 +134,7 @@ export function resolveFulfillmentCopy(
           footerSummary: storeDescAr,
           footerBadge: `شيكولانا — ${cityAr}`,
           footerFulfillmentLinkLabel: "معلومات الطلب",
-          faqFulfillmentAnswer: "خيارات التوصيل والاستلام والدفع هتظهر هنا بعد انتهاء تجهيز المتجر وإضافة بيانات العميل.",
+          faqFulfillmentAnswer: "خيارات الطلب والاستلام بتظهر هنا حسب حالة المتجر الحالية.",
         }
       : {
           heroText: `Explore Chocolana in ${areaEn} — chocolate, snacks, sweets, coffee, and gifts.`,
@@ -146,7 +146,7 @@ export function resolveFulfillmentCopy(
           footerSummary: storeDescEn,
           footerBadge: `Chocolana — ${cityEn}`,
           footerFulfillmentLinkLabel: "Order info",
-          faqFulfillmentAnswer: "Delivery, pickup, and payment options will appear here once store setup is complete and the client's details are added.",
+          faqFulfillmentAnswer: "Order and pickup options are shown here based on current store status.",
         };
   }
 

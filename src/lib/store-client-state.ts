@@ -1,5 +1,6 @@
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { clientAuth } from "@/lib/firebase-client";
+export { cleanStorefrontText } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
 export const CART_STORAGE_KEY = "chocolana-cart";
@@ -287,17 +288,6 @@ export function formatMoney(lang: Lang, piasters: number): string {
     minimumFractionDigits: 0,
   }).format(piasters / 100);
   return `${formatted} ${lang === "ar" ? "ج.م" : "EGP"}`;
-}
-
-/** Strips visible parenthetical or trailing demo labels from rendered copy without mutating database records. */
-export function cleanStorefrontText(value: string | null | undefined): string {
-  if (typeof value !== "string") return "";
-  return value
-    .replace(/\s*\((?:تجريبي|demo)\)/gi, "")
-    .replace(/\s*[—–-]\s*(?:منتج|عنصر)?\s*(?:لل)?عرض(?:\s*ال)?تجريبي[^.]*\.?/gi, "")
-    .replace(/^(?:منتج|سناك|عنصر)\s*(?:لل)?عرض\s*تجريبي[^.]*\.?$/gi, "")
-    .replace(/\s*(?:For demo display only|Sample (?:demo )?product|Product for demo preview)[^.]*\.?/gi, "")
-    .trim();
 }
 
 export function localizeOrderStatus(

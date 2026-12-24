@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ProductDetailShell from "@/components/storefront/ProductDetailShell";
+import { cleanStorefrontText } from "@/lib/format";
 import { db } from "@/lib/firebase-admin";
 import { isDemoProduct, siteName } from "@/lib/site-seo";
 
@@ -38,9 +39,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       tags: Array.isArray(data.tags) ? (data.tags as string[]) : [],
     });
 
+    const cleanTitle = cleanStorefrontText(nameAr) || cleanStorefrontText(nameEn) || siteName;
+    const cleanDescription = description ? cleanStorefrontText(description) || undefined : undefined;
+
     return {
-      title: nameAr || nameEn || siteName,
-      description,
+      title: cleanTitle,
+      description: cleanDescription,
       robots: isDemo ? { index: false, follow: false } : undefined,
     };
   } catch {

@@ -664,7 +664,7 @@ export default function CheckoutPageView() {
           <section className={styles.card}>
             <h1 className={styles.title}>{t.title}</h1>
 
-            {settings?.demoMode !== false && (
+            {orderingAvailable && settings?.demoMode !== false && (
               <p className={styles.notice} role="note" style={{ marginBottom: 14 }}>
                 {t.demoCheckoutNotice}
               </p>
@@ -715,6 +715,8 @@ export default function CheckoutPageView() {
 
             {loading ? (
               <p role="status">{t.loading}</p>
+            ) : !orderingAvailable ? (
+              <p className={styles.alert}>{t.closed}</p>
             ) : !totalQty ? (
               <div className={styles.empty}>
                 <p>{t.emptyCart}</p>
@@ -722,8 +724,6 @@ export default function CheckoutPageView() {
                   {t.browse}
                 </Link>
               </div>
-            ) : !orderingAvailable ? (
-              <p className={styles.alert}>{t.closed}</p>
             ) : (
               <form className={styles.formGrid} onSubmit={(e) => void handleSubmit(e)}>
                 <div>
