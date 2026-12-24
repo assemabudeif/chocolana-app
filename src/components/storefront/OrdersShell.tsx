@@ -16,7 +16,7 @@ import {
   normalizeFeatureFlags,
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
-import { formatCountForLang } from "@/lib/format";
+import { cleanStorefrontText, formatCountForLang } from "@/lib/format";
 import {
   applyLocalizedDocumentTitle,
   formatLocalizedDocumentTitle,
@@ -364,15 +364,19 @@ export default function OrdersShell() {
                           <p>{t.loadingDetail}</p>
                         ) : detail ? (
                           <div className={styles.listStack}>
-                            {detail.items.map((line) => (
-                              <div key={line.productId} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                                <span>
-                                  {lang === "ar" ? line.nameAr : line.nameEn || line.nameAr} ×{" "}
-                                  {formatCountForLang(line.qty, lang)}
-                                </span>
-                                <strong>{formatMoney(lang, line.lineTotalPiasters)}</strong>
-                              </div>
-                            ))}
+                            {detail.items.map((line) => {
+                              const rawLineName = lang === "ar" ? line.nameAr : line.nameEn || line.nameAr;
+                              const cleanLineName = cleanStorefrontText(rawLineName) || rawLineName;
+                              return (
+                                <div key={line.productId} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                                  <span>
+                                    {cleanLineName} ×{" "}
+                                    {formatCountForLang(line.qty, lang)}
+                                  </span>
+                                  <strong>{formatMoney(lang, line.lineTotalPiasters)}</strong>
+                                </div>
+                              );
+                            })}
                             {detail.address && (
                               <p style={{ margin: 0 }}>
                                 {t.addressLabel} {detail.address.city} — {detail.address.area} — {detail.address.street}

@@ -29,7 +29,6 @@ import {
   type CartMap,
   type Lang,
 } from "@/lib/store-client-state";
-import { isDemoProduct } from "@/lib/site-seo";
 import {
   resolveCatalogInquiryState,
   type FulfillmentCopyStatus,
@@ -275,7 +274,6 @@ export default function CartPageView() {
                   status: settingsStatus,
                   settings,
                   productName: cleanName,
-                  isDemoItem: line.product ? isDemoProduct(line.product) : false,
                 });
                 return (
                 <article key={line.id} className={styles.rowCard}>
@@ -339,7 +337,7 @@ export default function CartPageView() {
               })}
 
               <div className={styles.rowCard}>
-                {lines.some((line) => line.product && resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "", isDemoItem: isDemoProduct(line.product) }).isInquiryOnly) || !orderingAvailable ? (
+                {resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "" }).isInquiryOnly || !orderingAvailable ? (
                   <p className={styles.notice} style={{ margin: 0 }}>
                     {resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "" }).priceNote}
                   </p>
@@ -352,7 +350,7 @@ export default function CartPageView() {
                   <p className={styles.notice}>{t.closedNotice}</p>
                 ) : hasInvalidLine ? (
                   <p className={styles.alert}>{t.stockWarning}</p>
-                ) : lines.some((line) => line.product && resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "", isDemoItem: isDemoProduct(line.product) }).isInquiryOnly) ? null : (
+                ) : resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "" }).isInquiryOnly ? null : (
                   <Link href="/checkout" className={styles.primaryBtn}>
                     {t.checkout}
                   </Link>

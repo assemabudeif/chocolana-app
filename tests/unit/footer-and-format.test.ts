@@ -581,7 +581,7 @@ describe("resolveCatalogInquiryState", () => {
       lang: "ar",
       status: "ready",
       settings: { orderingOpen: false, deliveryFeePiasters: null, pickupEnabled: true, whatsappPhone: "201039033094", demoMode: true },
-      productName: "ديب ميلت اللوتس",
+      productName: "ديب ميلت اللوتس (تجريبي)",
       isDemoItem: true,
     });
     expect(arClosed.isInquiryOnly).toBe(true);
@@ -626,7 +626,7 @@ describe("resolveCatalogInquiryState", () => {
     expect(liveProduct.hidePrice).toBe(false);
     expect(liveProduct.whatsappUrl).toBeNull();
 
-    // Demo products must stay non-purchasable even when demoMode === false and orderingOpen === true (#746/#747)
+    // Inquiry mode depends strictly on orderingOpen (not item demo classification or demoMode, #780/#782)
     const demoWhenLive = resolveCatalogInquiryState({
       lang: "ar",
       status: "ready",
@@ -634,8 +634,19 @@ describe("resolveCatalogInquiryState", () => {
       productName: "منتج عرض",
       isDemoItem: true,
     });
-    expect(demoWhenLive.isInquiryOnly).toBe(true);
-    expect(demoWhenLive.hidePrice).toBe(true);
-    expect(demoWhenLive.whatsappUrl).toContain("wa.me/201039033094");
+    expect(demoWhenLive.isInquiryOnly).toBe(false);
+    expect(demoWhenLive.hidePrice).toBe(false);
+    expect(demoWhenLive.whatsappUrl).toBeNull();
+
+    const openWhileDemoFlagTrue = resolveCatalogInquiryState({
+      lang: "en",
+      status: "ready",
+      settings: { orderingOpen: true, deliveryFeePiasters: null, pickupEnabled: true, whatsappPhone: "201039033094", demoMode: true },
+      productName: "Lotus Biscotti",
+      isDemoItem: true,
+    });
+    expect(openWhileDemoFlagTrue.isInquiryOnly).toBe(false);
+    expect(openWhileDemoFlagTrue.hidePrice).toBe(false);
+    expect(openWhileDemoFlagTrue.whatsappUrl).toBeNull();
   });
 });

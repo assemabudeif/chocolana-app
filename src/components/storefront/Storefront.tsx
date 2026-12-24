@@ -552,7 +552,6 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                 const isUnavailable = p.stock <= 0 || isMockOnlyProduct(p);
                 const showLiveSale =
                   settings?.demoMode === false &&
-                  !isDemoProduct(p) &&
                   !isUnavailable &&
                   Boolean(p.compareAtPiasters && p.compareAtPiasters > p.pricePiasters);
                 const discountPct = showLiveSale && p.compareAtPiasters
@@ -564,7 +563,6 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                   status: settingsStatus,
                   settings,
                   productName: displayName,
-                  isDemoItem: isDemoProduct(p),
                 });
 
                 return (

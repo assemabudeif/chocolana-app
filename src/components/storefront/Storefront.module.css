@@ -489,11 +489,11 @@
   text-underline-offset: 3px;
 }
 
-/* Product Grid: strictly 2 cols < 640px (including 320px), 3 cols >= 640px, 4 cols >= 1024px */
+/* Product Grid: 1 col < 640px (centered max-width 420px), 3 cols >= 640px, 4 cols >= 1024px */
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
 @media (min-width: 640px) {
@@ -514,7 +514,7 @@
 .card {
   position: relative;
   width: 100%;
-  max-width: 340px;
+  max-width: 420px;
   margin-inline: auto;
   border: 1px solid var(--border, rgba(62, 31, 22, 0.1));
   border-radius: 16px;
@@ -524,6 +524,12 @@
   display: flex;
   flex-direction: column;
   transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+@media (min-width: 640px) {
+  .card {
+    max-width: 340px;
+  }
 }
 
 .card:hover {
@@ -761,19 +767,6 @@
   white-space: nowrap;
   flex-shrink: 0;
   box-shadow: none;
-}
-
-@media (max-width: 359px) {
-  .store .cardAddBtn,
-  .cardAddBtn {
-    width: 40px;
-    min-width: 40px;
-    padding: 0;
-  }
-
-  .addBtnText {
-    display: none;
-  }
 }
 
 .state {

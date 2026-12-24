@@ -40,7 +40,7 @@ import {
   type FulfillmentCopyStatus,
   type StoreFulfillmentSettings,
 } from "@/lib/store-fulfillment";
-import { isDemoProduct, resolveStorefrontProductDescription } from "@/lib/site-seo";
+import { resolveStorefrontProductDescription } from "@/lib/site-seo";
 import { useCustomerFavorites } from "@/lib/use-customer-favorites";
 import type { Category, Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
@@ -311,7 +311,6 @@ export default function CategoryView({ id }: { id: string }) {
                       status: settingsStatus,
                       settings,
                       productName: pName,
-                      isDemoItem: isDemoProduct(p),
                     });
                     return (
                       <article key={p.id} className={styles.card} style={{ display: "grid", gap: 8 }}>

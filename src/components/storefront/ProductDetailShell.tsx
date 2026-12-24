@@ -34,7 +34,7 @@ import {
   type CartMap,
   type Lang,
 } from "@/lib/store-client-state";
-import { isDemoProduct, resolveStorefrontProductDescription } from "@/lib/site-seo";
+import { resolveStorefrontProductDescription } from "@/lib/site-seo";
 import {
   resolveCatalogInquiryState,
   type FulfillmentCopyStatus,
@@ -254,9 +254,8 @@ export default function ProductDetailShell({ id }: { id: string }) {
         status: settingsStatus,
         settings,
         productName: title,
-        isDemoItem: product ? isDemoProduct(product) : true,
       }),
-    [lang, product, settings, settingsStatus, title],
+    [lang, settings, settingsStatus, title],
   );
 
   useEffect(() => {
@@ -593,7 +592,6 @@ export default function ProductDetailShell({ id }: { id: string }) {
                   status: settingsStatus,
                   settings,
                   productName: itemTitle,
-                  isDemoItem: isDemoProduct(item),
                 });
                 return (
                   <article key={item.id} className={styles.relatedCard}>

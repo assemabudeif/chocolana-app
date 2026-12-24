@@ -12,7 +12,6 @@ import {
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
-import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyLocalizedDocumentTitle,
   cleanStorefrontText,
@@ -358,7 +357,6 @@ export default function CheckoutPageView() {
     totalQty > 30 ||
     lines.some((l) => !l.product || isMockOnlyProduct(l.product) || l.product.stock < l.qty || l.qty < 1 || l.qty > 10);
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : !settings ? "error" : "ready";
-  const hasDemoLine = lines.some((l) => (l.product ? isDemoProduct(l.product) : false));
   const cartProductNames = lines
     .map((l) =>
       l.product
@@ -373,7 +371,6 @@ export default function CheckoutPageView() {
     status: settingsStatus,
     settings,
     productName: cartProductNames || (lang === "ar" ? "منتجات التشكيلة" : "collection items"),
-    isDemoItem: hasDemoLine,
   });
   const isCheckoutBlockedByInquiry = !orderingAvailable || inquiryState.isInquiryOnly;
   const activeUser = flags.customerAccounts ? user : null;

@@ -913,10 +913,10 @@ describe("P0 WhatsApp & backup script configuration", () => {
     expect(receiptTestRes.status).toBe(200);
     expect(((await receiptTestRes.json()) as { isTest?: boolean }).isTest).toBe(true);
 
-    // 2) With demoMode OFF, client cannot spoof `isTest` AND mixed real+demo carts are rejected (#600 / #604)
+    // 2) With demoMode OFF (#780/#782/#786), client still cannot spoof `isTest`, current live-fixture items are orderable, and order line names strip demo labels
     fakeState.docs.set("settings/store", { orderingOpen: true, pickupEnabled: true, demoMode: false });
-    fakeState.docs.set("products/demo-prod-sample", { sku: "D1", slug: "demo-sample", categoryId: "cat-live", active: true, stock: 5, pricePiasters: 1000, nameAr: "تجريبي", nameEn: "Demo", tags: ["demo"] });
-    const mixedCartRes = await orderPost(
+    fakeState.docs.set("products/demo-prod-sample", { sku: "D1", slug: "demo-sample", categoryId: "cat-live", active: true, stock: 5, pricePiasters: 1000, nameAr: "مولكي (تجريبي)", nameEn: "Mulki (Demo)", tags: ["demo"] });
+    const liveFixtureOrderRes = await orderPost(
       new Request("http://localhost/api/orders", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -930,12 +930,25 @@ describe("P0 WhatsApp & backup script configuration", () => {
           ],
           fulfillment: "pickup",
           paymentMethod: "cod",
-          customer: { name: "Mixed", phone: "01012345677" },
+          customer: { name: "Real Buyer", phone: "01012345677" },
         }),
       }),
     );
-    expect(mixedCartRes.status).toBe(409);
-    expect(fakeState.docs.get("products/prod-live")?.stock).toBe(5);
+    expect(liveFixtureOrderRes.status).toBe(201);
+    const liveFixtureOrderJson = (await liveFixtureOrderRes.json()) as { orderId: string; isTest?: boolean };
+    expect(liveFixtureOrderJson.isTest).toBeUndefined();
+    expect(fakeState.docs.get(`orders/${liveFixtureOrderJson.orderId}`)?.isTest).toBeUndefined();
+    expect(fakeState.docs.get(`orders/${liveFixtureOrderJson.orderId}`)?.tags).toBeUndefined();
+    const savedOrderItems = fakeState.docs.get(`orders/${liveFixtureOrderJson.orderId}`)?.items as Array<{ nameAr: string; nameEn: string }>;
+    expect(savedOrderItems?.[1]?.nameAr).toBe("مولكي");
+    expect(savedOrderItems?.[1]?.nameEn).toBe("Mulki");
+    expect(fakeState.docs.get("products/prod-live")?.stock).toBe(4);
+
+    // Restore prod-live stock cleanly for subsequent checks in this test
+    fakeState.docs.set("products/prod-live", {
+      ...fakeState.docs.get("products/prod-live")!,
+      stock: 5,
+    });
 
     const liveSpoofRes = await orderPost(
       new Request("http://localhost/api/orders", {

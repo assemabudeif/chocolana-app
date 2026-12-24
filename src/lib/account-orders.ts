@@ -2,6 +2,7 @@ import { Timestamp, type DocumentData, type QueryDocumentSnapshot } from "fireba
 import { ApiError } from "./errors";
 import { db } from "./firebase-admin";
 import type { CustomerIdentity } from "./customer-account";
+import { cleanStorefrontText } from "./format";
 import type { OrderLine } from "./types";
 
 export interface OrderSummary {
@@ -120,15 +121,19 @@ export async function getAccountOrder(identity: CustomerIdentity, id: string): P
     throw new ApiError(404, "ORDER_NOT_FOUND", "Order not found");
   }
   const d = snap.data()!;
-  const items: OrderLine[] = (Array.isArray(d.items) ? d.items : []).map((line: DocumentData) => ({
-    productId: str(line.productId),
-    sku: str(line.sku),
-    nameAr: str(line.nameAr),
-    nameEn: str(line.nameEn),
-    unitPricePiasters: num(line.unitPricePiasters),
-    qty: num(line.qty),
-    lineTotalPiasters: num(line.lineTotalPiasters),
-  }));
+  const items: OrderLine[] = (Array.isArray(d.items) ? d.items : []).map((line: DocumentData) => {
+    const rawAr = str(line.nameAr);
+    const rawEn = str(line.nameEn);
+    return {
+      productId: str(line.productId),
+      sku: str(line.sku),
+      nameAr: cleanStorefrontText(rawAr) || rawAr,
+      nameEn: cleanStorefrontText(rawEn) || rawEn,
+      unitPricePiasters: num(line.unitPricePiasters),
+      qty: num(line.qty),
+      lineTotalPiasters: num(line.lineTotalPiasters),
+    };
+  });
   const a = d.address;
   return {
     ...summary(snap.id, d),

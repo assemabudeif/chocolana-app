@@ -110,6 +110,23 @@ const products = [
     tags: [],
     active: true,
   },
+  {
+    id: "seed-test-rel-1",
+    sku: "T5",
+    slug: "seed-test-rel-1",
+    categoryId: "cat-1",
+    pricePiasters: 9500,
+    compareAtPiasters: null,
+    stock: 6,
+    nameAr: "ترافل كراميل (تجريبي)",
+    nameEn: "Caramel Truffle (Demo)",
+    descriptionAr: "السعر للتجربة فقط وليس السعر الحقيقي.",
+    descriptionEn: "Test price only; actual price and availability are unconfirmed.",
+    imageUrl: "/img/test-catalog/mulki-kunafa.jpg",
+    imageUrls: [],
+    tags: ["demo"],
+    active: true,
+  },
 ];
 
 let browser;
@@ -212,7 +229,7 @@ try {
       assert.equal(metrics.dir, lang === "ar" ? "rtl" : "ltr");
       assert(metrics.scrollWidth <= metrics.innerWidth + 1, `Overflow at ${lang} ${width}: ${metrics.scrollWidth} > ${metrics.innerWidth}`);
       assert(metrics.containerWidth <= 1280 + 1, `Container width ${metrics.containerWidth} > 1280`);
-      const expectedCols = width < 640 ? 2 : width < 1024 ? 3 : 4;
+      const expectedCols = width < 640 ? 1 : width < 1024 ? 3 : 4;
       assert.equal(metrics.colCount, expectedCols, `Expected ${expectedCols} cols at ${width}, got ${metrics.colCount}`);
       assert.equal(metrics.bodyHasArabicDemo, false, `Found Arabic demo text at ${lang} ${width}`);
       assert.equal(metrics.bodyHasEnglishDemo, false, `Found English demo text at ${lang} ${width}`);
@@ -226,8 +243,13 @@ try {
         `Unexpected WA button label: ${metrics.waText}`,
       );
       assert(metrics.waHeight >= 40 - 0.5, `WA button height ${metrics.waHeight} < 40`);
-      assert(metrics.cardWidth <= 340 + 1, `Card width ${metrics.cardWidth} > 340`);
-      assert.equal(metrics.sameRowFirstTwoCards, true, `Cards not side-by-side at ${lang} ${width}`);
+      const maxExpectedWidth = width < 640 ? 420 : 340;
+      assert(metrics.cardWidth <= maxExpectedWidth + 1, `Card width ${metrics.cardWidth} > ${maxExpectedWidth}`);
+      assert.equal(
+        metrics.sameRowFirstTwoCards,
+        width >= 640,
+        `Unexpected row stacking at ${lang} ${width}: ${metrics.sameRowFirstTwoCards}`,
+      );
       assert(Math.abs(metrics.imgBoxWidth - metrics.imgBoxHeight) <= 1.5, `Image not 1:1: ${metrics.imgBoxWidth}x${metrics.imgBoxHeight}`);
       assert.equal(metrics.objectFit, "cover", `Expected object-fit cover, got ${metrics.objectFit}`);
       assert.equal(metrics.nestedInteractiveCount, 0, "Nested interactive elements detected");
@@ -253,6 +275,7 @@ try {
       assert(contactSectionText.includes("للاستفسار عن التوفر"), `Expected contact availability label, got: ${contactSectionText}`);
       assert(contactSectionText.includes("تواصل عبر واتساب"), `Expected contact WhatsApp button, got: ${contactSectionText}`);
       assert(!contactSectionText.includes("حالة الطلبات"), `Order status leaked in contact section: ${contactSectionText}`);
+      await demoCard.locator("img").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
       const imgBox = await demoCard.locator("img").boundingBox();
       assert(imgBox, "Card image boundingBox missing");
       await page.mouse.click(imgBox.x + imgBox.width / 2, imgBox.y + imgBox.height / 2);
@@ -272,9 +295,19 @@ try {
       assert(pdpFooterText.includes("اسأل عن التوفر عبر واتساب"), "Footer missing WhatsApp CTA when closed");
       const pdpTitle = await page.title();
       assert(!/تجريبي|demo/i.test(pdpTitle), `PDP title leaked demo marker: ${pdpTitle}`);
+      const relatedCols = await page.locator("section").filter({ hasText: "منتجات من نفس القسم" }).locator("article").first().evaluate((el) => {
+        const gridStyle = el.parentElement ? getComputedStyle(el.parentElement) : null;
+        return gridStyle ? gridStyle.gridTemplateColumns.split(" ").filter(Boolean).length : 0;
+      });
+      assert.equal(relatedCols, 1, `Expected 1 related col at 390px, got ${relatedCols}`);
       await page.goto(`${base}/category/cat-1`, { waitUntil: "networkidle" });
       const catText = await page.locator("main").innerText();
       assert(!/السعر للتجربة|السعر الحقيقي|test price only/i.test(catText), "Demo description leaked on category page");
+      const catCols = await page.locator("main article").first().evaluate((el) => {
+        const gridStyle = el.parentElement ? getComputedStyle(el.parentElement) : null;
+        return gridStyle ? gridStyle.gridTemplateColumns.split(" ").filter(Boolean).length : 0;
+      });
+      assert.equal(catCols, 1, `Expected 1 category col at 390px, got ${catCols}`);
       const searchRes = await page.evaluate(async () => {
         const res = await fetch("/api/catalog?search=" + encodeURIComponent("التجربة"));
         return res.json();
@@ -307,10 +340,31 @@ try {
     await ctx.close();
   }
 
-  // Phase 3: Live non-demo catalog (orderingOpen: true, demoMode: false):
-  // - Non-demo item shows Add pill + icon-only on 320px
-  // - Demo item remains inquiry-only even with demoMode: false
-  // - /checkout blocks demo item with inquiry note + WhatsApp button and NO total/submit (#746/#747)
+  // Phase 3: Live catalog (#780/#782) with orderingOpen: true, demoMode: false, pickupEnabled: true, deliveryFeePiasters: null:
+  // - All catalog items show real price + Add to cart pill on 1-column mobile (AR & EN)
+  // - Store shows Pickup Only copy (no delivery promise) and zero demo markers
+  // - Seeded 12 live-shape fixtures (including demo-prod-* / seed-test-* + tags: ["demo"]) all accept orders (HTTP 201, no isTest)
+  // - /checkout completes real order end-to-end
+  const liveTwelveProducts = Array.from({ length: 12 }, (_, idx) => ({
+    id: `demo-prod-live-${idx + 1}`,
+    sku: `LIVE-${idx + 1}`,
+    slug: `demo-prod-live-${idx + 1}`,
+    categoryId: `cat-${(idx % 4) + 1}`,
+    pricePiasters: (idx + 1) * 1000,
+    compareAtPiasters: null,
+    stock: 10,
+    nameAr: `منتج حقيقي ${idx + 1} (تجريبي)`,
+    nameEn: `Real Item ${idx + 1} (Demo)`,
+    descriptionAr: "السعر للتجربة فقط وليس السعر الحقيقي.",
+    descriptionEn: "Test price only; actual price and availability are unconfirmed.",
+    imageUrl: "/img/test-catalog/mulki-kunafa.jpg",
+    imageUrls: [],
+    tags: ["demo"],
+    active: true,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  await Promise.all(liveTwelveProducts.map((p) => db.collection("products").doc(p.id).set(p)));
   await db.collection("settings").doc("store").set({
     orderingOpen: true,
     pickupEnabled: true,
@@ -334,18 +388,74 @@ try {
         spanDisplay: addSpan ? getComputedStyle(addSpan).display : null,
       };
     });
-    assert.equal(liveMetrics.hasPrice, true, "Expected real price on live non-demo product");
+    assert.equal(liveMetrics.hasPrice, true, "Expected real price on product");
     assert(liveMetrics.btnHeight >= 40 - 0.5);
-    assert.equal(liveMetrics.spanDisplay, "none", "Expected icon-only Add button at 320px");
+    assert.notEqual(liveMetrics.spanDisplay, "none", "Expected full Add button label on 1-col mobile at 320px");
 
-    const demoCardWhenLive = page.locator("main section#catalog article").filter({ has: page.locator('a[href="/product/seed-test-1"]') });
-    assert.equal(await demoCardWhenLive.locator('a[href^="https://wa.me/201039033094?text="]').count(), 1);
+    const demoFixtureCardWhenLive = page.locator("main section#catalog article").filter({ has: page.locator('a[href="/product/seed-test-1"]') });
+    await demoFixtureCardWhenLive.waitFor();
+    const demoFixtureHasAddBtn = await demoFixtureCardWhenLive.locator("button:not([aria-pressed])").count();
+    assert.equal(demoFixtureHasAddBtn, 1, "Expected Add button on live-treated seed-test-1 when orderingOpen=true");
+    assert.equal(
+      await demoFixtureCardWhenLive.locator('a[href^="https://wa.me/"]').count(),
+      0,
+      "Expected no WhatsApp inquiry CTA when orderingOpen=true",
+    );
 
+    // 390px AR & EN screenshots for Phase 1 owner review (#782)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base, { waitUntil: "networkidle" });
+    await page.locator("main section#catalog article").first().waitFor();
+    await page.getByText("استلام من المحل • الدفع عند الاستلام", { exact: false }).first().waitFor();
+    await page.screenshot({ path: `${outDir}/preview-live-ar-390.png`, fullPage: false });
+
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await page.getByText("Store pickup • Cash on pickup", { exact: false }).first().waitFor();
+    await page.screenshot({ path: `${outDir}/preview-live-en-390.png`, fullPage: false });
+    await page.getByRole("button", { name: "العربية", exact: true }).click();
+    await page.getByText("استلام من المحل • الدفع عند الاستلام", { exact: false }).first().waitFor();
+
+    // Switch back to AR and verify all 12 live-shape fixtures accept POST /api/orders (HTTP 201, no isTest)
+    for (let i = 0; i < liveTwelveProducts.length; i++) {
+      const p = liveTwelveProducts[i];
+      const apiRes = await page.evaluate(
+        async ({ productId, expectedTotalPiasters, idx }) => {
+          const reqId = `aaaaaaaa-aaaa-4aaa-8aaa-${String(idx + 1).padStart(12, "0")}`;
+          const tok = `bbbbbbbb-bbbb-4bbb-8bbb-${String(idx + 1).padStart(12, "0")}`;
+          const res = await fetch("/api/orders", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              clientRequestId: reqId,
+              receiptToken: tok,
+              expectedTotalPiasters,
+              items: [{ productId, qty: 1 }],
+              fulfillment: "pickup",
+              paymentMethod: "cod",
+              customer: { name: "Live Customer", phone: `010000000${String(idx + 10)}` },
+            }),
+          });
+          return { status: res.status, body: await res.json() };
+        },
+        { productId: p.id, expectedTotalPiasters: p.pricePiasters, idx: i },
+      );
+      assert.equal(apiRes.status, 201, `Expected HTTP 201 for live fixture ${p.id}, got ${apiRes.status}: ${JSON.stringify(apiRes.body)}`);
+      assert.equal(apiRes.body.isTest, undefined, `Expected no isTest on real order for ${p.id}`);
+      const orderSnap = await db.collection("orders").doc(apiRes.body.orderId).get();
+      const orderLine = (orderSnap.data()?.items ?? [])[0];
+      assert.equal(orderLine?.nameAr, `منتج حقيقي ${i + 1}`, `Expected clean order line nameAr for ${p.id}`);
+      assert.equal(orderLine?.nameEn, `Real Item ${i + 1}`, `Expected clean order line nameEn for ${p.id}`);
+    }
+
+    // Complete browser checkout flow on seed-test-1 (previously tagged demo) cleanly (#780/#782)
     await page.evaluate(() => localStorage.setItem("chocolana-cart", JSON.stringify({ "seed-test-1": 1 })));
     await page.goto(`${base}/checkout`, { waitUntil: "networkidle" });
-    await page.getByText("السعر والتوفر عند الاستفسار", { exact: true }).waitFor();
-    assert.equal(await page.getByRole("button", { name: /تأكيد الطلب|Confirm order/ }).count(), 0);
-    assert.equal(await page.locator('main a[href^="https://wa.me/201039033094?text="]').count(), 1);
+    await page.getByRole("button", { name: /تأكيد الطلب|Confirm order/ }).waitFor();
+    await page.getByLabel(/الاسم|Full name/).fill("عميل شيكولانا");
+    await page.getByLabel(/رقم الموبايل|Mobile number/).fill("01012345678");
+    await page.getByRole("button", { name: /تأكيد الطلب|Confirm order/ }).click();
+    await page.getByText(/طلبك وصلنا!|Order received!/).waitFor();
+    assert.equal(await page.getByText("طلب تجريبي").count(), 0);
     await ctx.close();
   }
   assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join("; ")}`);

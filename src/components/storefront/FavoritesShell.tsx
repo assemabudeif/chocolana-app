@@ -32,7 +32,6 @@ import {
   type CartMap,
   type Lang,
 } from "@/lib/store-client-state";
-import { isDemoProduct } from "@/lib/site-seo";
 import {
   resolveCatalogInquiryState,
   type FulfillmentCopyStatus,
@@ -239,7 +238,6 @@ export default function FavoritesShell() {
                           status: settingsStatus,
                           settings,
                           productName: title,
-                          isDemoItem: isDemoProduct(product),
                         })
                       : null;
                     return (

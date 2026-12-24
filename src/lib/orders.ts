@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { ApiError } from "./errors";
 import { db } from "./firebase-admin";
+import { cleanStorefrontText } from "./format";
 import type { CreateOrderInput, OrderLine, OrderStatus } from "./types";
 import { canTransition, canonicalOrderPayload, computeTotals, isDeliveryCity } from "./validation";
 import { createHash } from "crypto";
@@ -114,13 +115,7 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
       if (isMockTaggedProduct(p.tags)) {
         throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Product ${item.productId} is unavailable`);
       }
-      const isDemoOrTestProduct =
-        snap.id.startsWith("demo-prod-") ||
-        (Array.isArray(p.tags) && p.tags.some((t) => typeof t === "string" && /^(demo|test)$/i.test(t.trim())));
-      if (settings.demoMode === false && isDemoOrTestProduct) {
-        throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Demo/test product ${item.productId} cannot be ordered while demoMode is off`);
-      }
-      if (Array.isArray(p.tags)) {
+      if (settings.demoMode !== false && Array.isArray(p.tags)) {
         for (const tag of p.tags) {
           if (tag === "test" || tag === "demo") orderTagSet.add(tag);
         }
@@ -131,7 +126,10 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
       }
       if(!Number.isSafeInteger(p.pricePiasters)||p.pricePiasters<0) throw new ApiError(409,"PRODUCT_UNAVAILABLE","Product price is not configured");
       lines.push({
-        productId: snap.id, sku: p.sku, nameAr: p.nameAr, nameEn: p.nameEn,
+        productId: snap.id,
+        sku: p.sku,
+        nameAr: cleanStorefrontText(p.nameAr) || p.nameAr,
+        nameEn: cleanStorefrontText(p.nameEn) || p.nameEn,
         unitPricePiasters: p.pricePiasters, qty: item.qty,
         lineTotalPiasters: p.pricePiasters * item.qty,
       });

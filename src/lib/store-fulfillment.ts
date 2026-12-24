@@ -1,3 +1,5 @@
+import { cleanStorefrontText } from "@/lib/format";
+
 export interface StoreFulfillmentSettings {
   orderingOpen: boolean;
   deliveryFeePiasters: number | null;
@@ -319,9 +321,8 @@ export interface CatalogInquiryState {
 }
 
 /**
- * Resolves exact Muse/CTO inquiry copy and WhatsApp link (#731/#733/#735/#746/#747).
- * Demo/test items are never directly purchasable in UI even when demoMode is false,
- * matching server 409 rejection in src/lib/orders.ts.
+ * Resolves exact Muse/CTO inquiry copy and WhatsApp link (#731/#733/#735/#780/#782).
+ * Inquiry mode triggers only when ordering is closed or settings are not ready.
  */
 export function resolveCatalogInquiryState(
   options: {
@@ -332,16 +333,13 @@ export function resolveCatalogInquiryState(
     isDemoItem?: boolean;
   },
 ): CatalogInquiryState {
-  const { lang, status, settings, productName, isDemoItem = false } = options;
+  const { lang, status, settings, productName } = options;
   const priceNote =
     lang === "ar" ? "السعر والتوفر عند الاستفسار" : "Price and availability on request";
   const buttonLabel =
     lang === "ar" ? "اسأل عن التوفر عبر واتساب" : "Ask about availability on WhatsApp";
 
-  const isLiveOrderable =
-    status === "ready" &&
-    Boolean(settings?.orderingOpen) &&
-    !isDemoItem;
+  const isLiveOrderable = status === "ready" && Boolean(settings?.orderingOpen);
 
   if (isLiveOrderable) {
     return {
@@ -354,7 +352,7 @@ export function resolveCatalogInquiryState(
   }
 
   const rawPhone = typeof settings?.whatsappPhone === "string" ? settings.whatsappPhone.trim() : "";
-  const cleanName = productName.trim();
+  const cleanName = cleanStorefrontText(productName) || productName.trim();
   const message = cleanName
     ? lang === "ar"
       ? `أهلًا شيكولانا، حابب أستفسر عن توفر وسعر «${cleanName}». هل هو متاح حاليًا؟`
