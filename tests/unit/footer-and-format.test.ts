@@ -4,8 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import StoreInfo from "@/components/storefront/StoreInfo";
 import { formatCountForLang } from "@/lib/format";
-import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
+import { CHOCOLANA_OFFICIAL_FACEBOOK_URL, CHOCOLANA_STORE_CONTACT } from "@/lib/site-links";
+import { organizationGraph } from "@/lib/site-seo";
 import {
   applyCartDelta,
   clearStoredOrderAttempt,
@@ -164,6 +166,9 @@ describe("SiteFooter", () => {
     expect(htmlAr).toContain("تابع شيكولانا على فيسبوك");
     expect(htmlAr).not.toContain("الوحيدة المؤكدة");
     expect(htmlAr).toContain(CHOCOLANA_OFFICIAL_FACEBOOK_URL);
+    expect(htmlAr).toContain(CHOCOLANA_STORE_CONTACT.addressAr);
+    expect(htmlAr).toContain(CHOCOLANA_STORE_CONTACT.telHref);
+    expect(htmlAr).toContain(CHOCOLANA_STORE_CONTACT.phoneDisplay);
     expect(htmlAr).toContain('href="/"');
     expect(htmlAr).toContain('href="/#catalog"');
     expect(htmlAr).toContain('href="/#delivery"');
@@ -183,8 +188,30 @@ describe("SiteFooter", () => {
     expect(htmlEn).not.toContain("/admin");
     expect(htmlEn).toContain("Follow Chocolana on Facebook");
     expect(htmlEn).toContain(CHOCOLANA_OFFICIAL_FACEBOOK_URL);
+    expect(htmlEn).toContain(CHOCOLANA_STORE_CONTACT.addressEn);
+    expect(htmlEn).toContain(CHOCOLANA_STORE_CONTACT.telHref);
+    expect(htmlEn).toContain(CHOCOLANA_STORE_CONTACT.phoneDisplay);
     expect(htmlEn).toContain('aria-current="page"');
     expect(htmlEn).toContain("Browse &amp; order");
+
+    const faqAr = renderToStaticMarkup(createElement(StoreInfo, { lang: "ar", status: "ready", settings: null }));
+    const faqEn = renderToStaticMarkup(createElement(StoreInfo, { lang: "en", status: "ready", settings: null }));
+    expect(faqAr).toContain(CHOCOLANA_STORE_CONTACT.addressAr);
+    expect(faqEn).toContain(CHOCOLANA_STORE_CONTACT.addressEn);
+
+    const graph = organizationGraph()["@graph"];
+    expect(graph.map((node) => node["@type"])).toEqual(["Organization", "WebSite", "LocalBusiness"]);
+    const biz = graph[2] as Record<string, unknown>;
+    expect(biz.telephone).toBe("+201039033094");
+    expect(biz.address).toEqual({
+      "@type": "PostalAddress",
+      streetAddress: CHOCOLANA_STORE_CONTACT.addressAr,
+      addressLocality: "Mallawi",
+      addressRegion: "Minya",
+      addressCountry: "EG",
+    });
+    expect("geo" in biz).toBe(false);
+    expect("openingHours" in biz).toBe(false);
   });
 });
 

@@ -1,7 +1,11 @@
 import Link from "next/link";
 import type { FeatureFlags } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
-import { CHOCOLANA_OFFICIAL_SOCIAL_LINKS, DEVELOPER_CREDIT_URL } from "@/lib/site-links";
+import {
+  CHOCOLANA_OFFICIAL_SOCIAL_LINKS,
+  CHOCOLANA_STORE_CONTACT,
+  DEVELOPER_CREDIT_URL,
+} from "@/lib/site-links";
 import {
   resolveFulfillmentCopy,
   type FulfillmentCopyStatus,
@@ -39,6 +43,8 @@ const footerCopy = {
     officialHeading: "صفحات شيكولانا",
     officialNavLabel: "صفحات شيكولانا الرسمية",
     officialNote: "تابع شيكولانا على فيسبوك",
+    addressLabel: "العنوان",
+    phoneLabel: "الهاتف",
     opensNewTab: "يفتح في تبويب جديد",
     bottomBrand: "شيكولانا — قصر السعادة",
     credit: "تصميم وتطوير",
@@ -61,6 +67,8 @@ const footerCopy = {
     officialHeading: "Official Pages",
     officialNavLabel: "Official Chocolana pages",
     officialNote: "Follow Chocolana on Facebook",
+    addressLabel: "Address",
+    phoneLabel: "Phone",
     opensNewTab: "opens in a new tab",
     bottomBrand: "Chocolana — Palace of Happiness",
     credit: "Designed & built by",
@@ -183,6 +191,18 @@ export default function SiteFooter({
               })}
             </ul>
             <p className={styles.officialNote}>{t.officialNote}</p>
+            <div className={styles.contactBlock}>
+              <p className={styles.contactLine}>
+                <strong>{t.addressLabel}:</strong>{" "}
+                {lang === "ar" ? CHOCOLANA_STORE_CONTACT.addressAr : CHOCOLANA_STORE_CONTACT.addressEn}
+              </p>
+              <p className={styles.contactLine}>
+                <strong>{t.phoneLabel}:</strong>{" "}
+                <a href={CHOCOLANA_STORE_CONTACT.telHref} className={styles.contactPhoneLink} dir="ltr">
+                  {CHOCOLANA_STORE_CONTACT.phoneDisplay}
+                </a>
+              </p>
+            </div>
           </nav>
         </div>
 

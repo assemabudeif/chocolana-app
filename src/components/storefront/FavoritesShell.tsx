@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import { useToast } from "@/components/shared/ToastProvider";
+import {
+  getCartLimitToastMessage,
+  getFavoriteToastPayload,
+  makeCartAddedToast,
+  toastCopy,
+} from "@/lib/toast-copy";
 import {
   DEFAULT_FEATURE_FLAGS,
   normalizeFeatureFlags,
@@ -77,22 +85,43 @@ export default function FavoritesShell() {
   const [settingsStatus, setSettingsStatus] = useState<FulfillmentCopyStatus>("loading");
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [cart, setCart] = useState<CartMap>({});
+  const router = useRouter();
+  const toast = useToast();
+  const langRef = useRef<Lang>(lang);
+  langRef.current = lang;
   const fav = useCustomerFavorites();
+
+  const loadCatalog = useCallback(async () => {
+    try {
+      const res = await fetch("/api/catalog", { cache: "no-store" });
+      if (!res.ok) throw new Error("Catalog fetch failed");
+      const data = (await res.json()) as {
+        products?: Product[];
+        settings?: StoreFulfillmentSettings;
+        flags?: Partial<FeatureFlags>;
+      };
+      if (Array.isArray(data.products)) setProducts(data.products);
+      setFlags(normalizeFeatureFlags(data.flags));
+      if (data.settings) {
+        setSettings(data.settings);
+        setSettingsStatus("ready");
+      }
+    } catch {
+      setSettingsStatus("error");
+      const activeLang = langRef.current;
+      toast.error(toastCopy.network.error[activeLang], {
+        action: {
+          label: toastCopy.network.error.action[activeLang],
+          onClick: () => void loadCatalog(),
+        },
+      });
+    }
+  }, [toast]);
 
   useEffect(() => {
     setLang(readStoredLang());
     setCart(readStoredCart());
-    fetch("/api/catalog", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data: { products?: Product[]; settings?: StoreFulfillmentSettings; flags?: Partial<FeatureFlags> }) => {
-        if (Array.isArray(data.products)) setProducts(data.products);
-        setFlags(normalizeFeatureFlags(data.flags));
-        if (data.settings) {
-          setSettings(data.settings);
-          setSettingsStatus("ready");
-        }
-      })
-      .catch(() => setSettingsStatus("error"));
+    void loadCatalog();
 
     const syncCart = () => setCart(readStoredCart());
     window.addEventListener("storage", syncCart);
@@ -101,7 +130,7 @@ export default function FavoritesShell() {
       window.removeEventListener("storage", syncCart);
       window.removeEventListener("chocolana-cart-updated", syncCart);
     };
-  }, []);
+  }, [loadCatalog]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -115,9 +144,18 @@ export default function FavoritesShell() {
   const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
 
   function addItem(p: Product) {
+    const before = cart[p.id] ?? 0;
     const next = applyCartDelta(cart, p, 1);
+    const after = next[p.id] ?? 0;
     setCart(next);
     writeStoredCart(next);
+    if (after > before) {
+      const { message, action } = makeCartAddedToast(lang, () => router.push("/cart"));
+      toast.success(message, { action });
+    } else {
+      const limitMessage = getCartLimitToastMessage(cart, p, lang);
+      if (limitMessage) toast.error(limitMessage);
+    }
   }
 
   return (
@@ -222,7 +260,12 @@ export default function FavoritesShell() {
                             type="button"
                             className={styles.secondaryBtn}
                             disabled={!fav.authReady || fav.loading}
-                            onClick={() => void fav.removeFavorite(entry.productId)}
+                            onClick={() => {
+                              void fav.removeFavorite(entry.productId).then((outcome) => {
+                                const feedback = getFavoriteToastPayload(outcome, langRef.current);
+                                if (feedback) toast.showToast(feedback);
+                              });
+                            }}
                           >
                             {t.remove}
                           </button>

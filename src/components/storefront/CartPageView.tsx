@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import { useToast } from "@/components/shared/ToastProvider";
+import { getCartLimitToastMessage, toastCopy } from "@/lib/toast-copy";
 import {
   DEFAULT_FEATURE_FLAGS,
   normalizeFeatureFlags,
@@ -98,8 +100,11 @@ export default function CartPageView() {
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const toast = useToast();
+  const langRef = useRef<Lang>(lang);
+  langRef.current = lang;
 
-  async function loadCatalog() {
+  const loadCatalog = useCallback(async () => {
     setLoading(true);
     setError(false);
     try {
@@ -111,10 +116,17 @@ export default function CartPageView() {
       setFlags(normalizeFeatureFlags(data.flags));
     } catch {
       setError(true);
+      const activeLang = langRef.current;
+      toast.error(toastCopy.network.error[activeLang], {
+        action: {
+          label: toastCopy.network.error.action[activeLang],
+          onClick: () => void loadCatalog(),
+        },
+      });
     } finally {
       setLoading(false);
     }
-  }
+  }, [toast]);
 
   useEffect(() => {
     setLang(readStoredLang());
@@ -128,7 +140,7 @@ export default function CartPageView() {
       window.removeEventListener("storage", syncCart);
       window.removeEventListener("chocolana-cart-updated", syncCart);
     };
-  }, []);
+  }, [loadCatalog]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -158,19 +170,50 @@ export default function CartPageView() {
   const orderingAvailable = Boolean(settings?.orderingOpen && (settings.pickupEnabled || deliveryEnabled));
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
 
+  function notifyRemovedWithUndo(id: string, product: Product | null, removedQty: number) {
+    if (removedQty <= 0) return;
+    const activeLang = langRef.current;
+    toast.info(toastCopy.cart.removed[activeLang], {
+      action: {
+        label: toastCopy.cart.removed.action[activeLang],
+        onClick: () => {
+          const latestCart = readStoredCart();
+          const restored = product
+            ? applyCartDelta(latestCart, product, removedQty)
+            : { ...latestCart, [id]: Math.min(10, (latestCart[id] ?? 0) + removedQty) };
+          setCart(restored);
+          writeStoredCart(restored);
+        },
+      },
+    });
+  }
+
   function updateQty(id: string, delta: number) {
     const product = byId.get(id);
     if (!product) return;
+    const beforeQty = cart[id] ?? 0;
     const next = applyCartDelta(cart, product, delta);
+    const afterQty = next[id] ?? 0;
     setCart(next);
     writeStoredCart(next);
+
+    if (delta > 0 && afterQty === beforeQty) {
+      const limitMessage = getCartLimitToastMessage(cart, product, lang);
+      if (limitMessage) toast.error(limitMessage);
+      return;
+    }
+    if (delta < 0 && beforeQty > 0 && afterQty === 0) {
+      notifyRemovedWithUndo(id, product, beforeQty);
+    }
   }
 
   function removeItem(id: string) {
+    const removedQty = cart[id] ?? 0;
     const next = { ...cart };
     delete next[id];
     setCart(next);
     writeStoredCart(next);
+    notifyRemovedWithUndo(id, byId.get(id) ?? null, removedQty);
   }
 
   return (

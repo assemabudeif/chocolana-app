@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import FloatingWhatsApp from "@/components/shared/FloatingWhatsApp";
+import { ToastProvider } from "@/components/shared/ToastProvider";
 import { siteName, siteUrl } from "@/lib/site-seo";
 
 const arabicDisplay = localFont({
@@ -67,8 +68,10 @@ export const viewport: Viewport = { themeColor: "#F9D3DB", width: "device-width"
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="ar" dir="rtl" suppressHydrationWarning className={[arabicDisplay.variable, arabicBody.variable, englishDisplay.variable, englishBody.variable].join(" ")}>
     <body>
-      {children}
-      <FloatingWhatsApp />
+      <ToastProvider>
+        {children}
+        <FloatingWhatsApp />
+      </ToastProvider>
     </body>
   </html>;
 }

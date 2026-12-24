@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import { useToast } from "@/components/shared/ToastProvider";
 import { CatalogDemoNotice } from "@/components/storefront/StoreInfo";
+import {
+  getCartLimitToastMessage,
+  getFavoriteToastPayload,
+  makeCartAddedToast,
+  toastCopy,
+} from "@/lib/toast-copy";
 import {
   DEFAULT_FEATURE_FLAGS,
   normalizeFeatureFlags,
@@ -103,9 +111,13 @@ export default function CategoryView({ id }: { id: string }) {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<CatalogSort>("default");
   const [cart, setCart] = useState<CartMap>({});
+  const router = useRouter();
+  const toast = useToast();
+  const langRef = useRef<Lang>(lang);
+  langRef.current = lang;
   const fav = useCustomerFavorites();
 
-  async function loadCatalog() {
+  const loadCatalog = useCallback(async () => {
     setLoading(true);
     setError(false);
     try {
@@ -123,10 +135,17 @@ export default function CategoryView({ id }: { id: string }) {
       setFlags(normalizeFeatureFlags(data.flags));
     } catch {
       setError(true);
+      const activeLang = langRef.current;
+      toast.error(toastCopy.network.error[activeLang], {
+        action: {
+          label: toastCopy.network.error.action[activeLang],
+          onClick: () => void loadCatalog(),
+        },
+      });
     } finally {
       setLoading(false);
     }
-  }
+  }, [toast]);
 
   useEffect(() => {
     setLang(readStoredLang());
@@ -140,7 +159,7 @@ export default function CategoryView({ id }: { id: string }) {
       window.removeEventListener("storage", syncCart);
       window.removeEventListener("chocolana-cart-updated", syncCart);
     };
-  }, []);
+  }, [loadCatalog]);
 
   const t = copy[lang];
   const decodedId = decodeURIComponent(id);
@@ -174,9 +193,18 @@ export default function CategoryView({ id }: { id: string }) {
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
 
   function addItem(p: Product) {
+    const before = cart[p.id] ?? 0;
     const next = applyCartDelta(cart, p, 1);
+    const after = next[p.id] ?? 0;
     setCart(next);
     writeStoredCart(next);
+    if (after > before) {
+      const { message, action } = makeCartAddedToast(lang, () => router.push("/cart"));
+      toast.success(message, { action });
+    } else {
+      const limitMessage = getCartLimitToastMessage(cart, p, lang);
+      if (limitMessage) toast.error(limitMessage);
+    }
   }
 
   return (
@@ -314,7 +342,12 @@ export default function CategoryView({ id }: { id: string }) {
                               className={styles.secondaryBtn}
                               disabled={!fav.authReady || fav.loading}
                               aria-pressed={saved}
-                              onClick={() => void fav.toggleFavorite(p.id)}
+                              onClick={() => {
+                                void fav.toggleFavorite(p.id).then((outcome) => {
+                                  const feedback = getFavoriteToastPayload(outcome, langRef.current);
+                                  if (feedback) toast.showToast(feedback);
+                                });
+                              }}
                             >
                               {saved ? t.savedFav : t.addFav}
                             </button>

@@ -21,3 +21,19 @@ export const CHOCOLANA_OFFICIAL_SOCIAL_LINKS: readonly OfficialSocialLink[] = [
 ];
 
 export const DEVELOPER_CREDIT_URL = "https://assemabudeif.com";
+
+/**
+ * Single source of truth for verified Chocolana store address and phone details (#648 / #651 / #654).
+ * Do not duplicate literals across components or schema helpers, and do not infer coordinates or hours.
+ */
+export const CHOCOLANA_STORE_CONTACT = {
+  phoneDisplay: "01039033094",
+  phoneE164: "+201039033094",
+  telHref: "tel:+201039033094",
+  addressAr: "ملوي — أمام مكتبة أبو المكارم القديمة، بعد مدرسة الزخرفية، وبجوار فيلا خالد بك الدروي.",
+  addressEn:
+    "Mallawi — opposite the old Abu El-Makarem Library, past El-Zokhrofia School, next to Khaled Bek El-Derwy Villa.",
+  addressLocalityEn: "Mallawi",
+  addressRegionEn: "Minya",
+  addressCountry: "EG",
+} as const;

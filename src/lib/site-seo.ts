@@ -1,6 +1,6 @@
-import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
+import { CHOCOLANA_OFFICIAL_FACEBOOK_URL, CHOCOLANA_STORE_CONTACT } from "@/lib/site-links";
 
-/** Stable, verified public identity; do not infer a contact, hours, or catalog prices. */
+/** Stable, verified public identity; do not infer a map pin or opening hours. */
 export const siteUrl = "https://chocolana.vercel.app";
 export const siteName = "شيكولانا — قصر السعادة";
 export const siteNameEn = "Chocolana — Palace of Happiness";
@@ -10,6 +10,14 @@ export const privatePageRobots = { index: false, follow: false } as const;
 
 export function organizationGraph() {
   const orgId = siteUrl + "/#organization";
+  const localBusinessId = siteUrl + "/#localbusiness";
+  const postalAddress = {
+    "@type": "PostalAddress",
+    streetAddress: CHOCOLANA_STORE_CONTACT.addressAr,
+    addressLocality: CHOCOLANA_STORE_CONTACT.addressLocalityEn,
+    addressRegion: CHOCOLANA_STORE_CONTACT.addressRegionEn,
+    addressCountry: CHOCOLANA_STORE_CONTACT.addressCountry,
+  };
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -22,12 +30,8 @@ export function organizationGraph() {
         logo: siteUrl + "/img/icon-512.png",
         description: homeDescription,
         sameAs: [CHOCOLANA_OFFICIAL_FACEBOOK_URL],
-        address: {
-          "@type": "PostalAddress",
-          addressLocality: "ملوي",
-          addressRegion: "المنيا",
-          addressCountry: "EG",
-        },
+        telephone: CHOCOLANA_STORE_CONTACT.phoneE164,
+        address: postalAddress,
       },
       {
         "@type": "WebSite",
@@ -37,6 +41,18 @@ export function organizationGraph() {
         alternateName: siteNameEn,
         inLanguage: ["ar", "en"],
         publisher: { "@id": orgId },
+      },
+      {
+        "@type": "LocalBusiness",
+        "@id": localBusinessId,
+        name: siteName,
+        alternateName: siteNameEn,
+        url: siteUrl,
+        image: siteUrl + "/img/logo-official.webp",
+        telephone: CHOCOLANA_STORE_CONTACT.phoneE164,
+        address: postalAddress,
+        sameAs: [CHOCOLANA_OFFICIAL_FACEBOOK_URL],
+        parentOrganization: { "@id": orgId },
       },
     ],
   };

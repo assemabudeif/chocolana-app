@@ -10,7 +10,7 @@ import {
   normalizeFeatureFlags,
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
-import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
+import { CHOCOLANA_OFFICIAL_FACEBOOK_URL, CHOCOLANA_STORE_CONTACT } from "@/lib/site-links";
 import {
   applyLocalizedDocumentTitle,
   formatLocalizedDocumentTitle,
@@ -72,20 +72,34 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
             <h1 className={styles.title}>{lang === "ar" ? "تواصل مع شيكولانا" : "Contact Chocolana"}</h1>
             <p className={styles.desc}>
               {lang === "ar"
-                ? "تحب تسأل عن صنف أو تجهّز هدية؟ كلمنا على صفحتنا الرسمية على فيسبوك."
-                : "Have a question or putting a gift together? Reach us on our official Facebook page."}
+                ? "تحب تسأل عن صنف أو تجهّز هدية؟ كلمنا على رقمنا أو على صفحتنا الرسمية على فيسبوك."
+                : "Have a question or putting a gift together? Call us or reach us on our official Facebook page."}
             </p>
-            <p className={styles.notice} style={{ marginBottom: 18 }}>
-              {lang === "ar"
-                ? "الموقع: ملوي، محافظة المنيا، مصر. للتواصل والاستفسار عن تفاصيل الاستلام، استخدم صفحتنا الرسمية."
-                : "Location: Mallawi, Minya, Egypt. For pickup details and other questions, use our official page."}
-            </p>
+            <div className={styles.notice} style={{ marginBottom: 18 }}>
+              <p style={{ margin: "0 0 8px" }}>
+                <strong>{lang === "ar" ? "العنوان:" : "Address:"}</strong>{" "}
+                {lang === "ar" ? CHOCOLANA_STORE_CONTACT.addressAr : CHOCOLANA_STORE_CONTACT.addressEn}
+              </p>
+              <p style={{ margin: 0 }}>
+                <strong>{lang === "ar" ? "رقم التواصل:" : "Phone:"}</strong>{" "}
+                <a href={CHOCOLANA_STORE_CONTACT.telHref} dir="ltr" style={{ fontWeight: 700, textDecoration: "underline" }}>
+                  {CHOCOLANA_STORE_CONTACT.phoneDisplay}
+                </a>
+              </p>
+            </div>
             <div className={styles.actions}>
+              <a
+                href={CHOCOLANA_STORE_CONTACT.telHref}
+                className={styles.primaryBtn}
+              >
+                {lang === "ar" ? "اتصل:" : "Call"}{" "}
+                <span dir="ltr">{CHOCOLANA_STORE_CONTACT.phoneDisplay}</span>
+              </a>
               <a
                 href={CHOCOLANA_OFFICIAL_FACEBOOK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={styles.primaryBtn}
+                className={styles.secondaryBtn}
               >
                 {lang === "ar" ? "صفحتنا على فيسبوك ↗" : "Official Facebook Page ↗"}
               </a>
@@ -107,7 +121,11 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
               <h2 style={{ fontSize: "1.08rem", margin: "0 0 6px" }}>
                 {lang === "ar" ? "الاستلام والدفع حاليًا" : "Pickup & Payment Availability"}
               </h2>
-              <p style={{ margin: 0 }}>{fulfillmentCopy.faqFulfillmentAnswer}</p>
+              <p style={{ margin: "0 0 8px" }}>{fulfillmentCopy.faqFulfillmentAnswer}</p>
+              <p style={{ margin: 0 }}>
+                <strong>{lang === "ar" ? "عنوان الاستلام:" : "Store address:"}</strong>{" "}
+                {lang === "ar" ? CHOCOLANA_STORE_CONTACT.addressAr : CHOCOLANA_STORE_CONTACT.addressEn}
+              </p>
             </div>
             <div className={styles.actions}>
               <Link href="/shop" className={styles.primaryBtn}>

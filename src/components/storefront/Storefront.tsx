@@ -5,7 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import { useToast } from "@/components/shared/ToastProvider";
 import StoreInfo, { CatalogDemoNotice } from "@/components/storefront/StoreInfo";
+import {
+  getCartLimitToastMessage,
+  getFavoriteToastPayload,
+  makeCartAddedToast,
+  toastCopy,
+} from "@/lib/toast-copy";
 import {
   DEFAULT_FEATURE_FLAGS,
   normalizeFeatureFlags,
@@ -336,7 +343,10 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   const [detailSlug, setDetailSlug] = useState("");
   const detailRequest = useRef(0);
   const [notice, setNotice] = useState("");
+  const toast = useToast();
   const fav = useCustomerFavorites();
+  const langRef = useRef<Lang>(lang);
+  langRef.current = lang;
   const t = copy[lang];
   const name = (p: { nameAr: string; nameEn: string }) => (lang === "ar" ? p.nameAr || p.nameEn : p.nameEn || p.nameAr);
   const money = (value: number) =>
@@ -386,10 +396,17 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
       setCatalog(data);
     } catch {
       setLoadError(true);
+      const activeLang = langRef.current;
+      toast.error(toastCopy.network.error[activeLang], {
+        action: {
+          label: toastCopy.network.error.action[activeLang],
+          onClick: () => void load(),
+        },
+      });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void load();
@@ -412,11 +429,20 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   const selectedDetailQty = detailMaxAdd > 0 ? Math.min(Math.max(1, detailQty), detailMaxAdd) : 1;
 
   function add(product: Product, qty = 1) {
+    const before = cart[product.id] ?? 0;
     const updated = applyCartDelta(cart, product, qty);
+    const after = updated[product.id] ?? 0;
     setCart(updated);
     writeStoredCart(updated);
     if (!isMockOnlyProduct(product)) {
-      setNotice(name(product) + " · " + t.cart);
+      if (after > before) {
+        setNotice(name(product) + " · " + t.cart);
+        const { message, action } = makeCartAddedToast(lang, () => router.push("/cart"));
+        toast.success(message, { action });
+      } else {
+        const limitMessage = getCartLimitToastMessage(cart, product, lang);
+        if (limitMessage) toast.error(limitMessage);
+      }
     }
   }
 
@@ -432,7 +458,16 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
       const result = await api<{ product: Product }>("/api/products/by-id/" + encodeURIComponent(slug));
       if (request === detailRequest.current) setDetail(result.product);
     } catch {
-      if (request === detailRequest.current) setDetailError(true);
+      if (request === detailRequest.current) {
+        setDetailError(true);
+        const activeLang = langRef.current;
+        toast.error(toastCopy.network.error[activeLang], {
+          action: {
+            label: toastCopy.network.error.action[activeLang],
+            onClick: () => void showDetail(slug),
+          },
+        });
+      }
     } finally {
       if (request === detailRequest.current) setDetailLoading(false);
     }
@@ -621,7 +656,12 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                               disabled={!fav.authReady || fav.loading}
                               aria-pressed={fav.isFavorite(p.id)}
                               aria-label={`${name(p)} — ${fav.isFavorite(p.id) ? t.savedFav : t.saveFav}`}
-                              onClick={() => void fav.toggleFavorite(p.id)}
+                              onClick={() => {
+                                void fav.toggleFavorite(p.id).then((outcome) => {
+                                  const feedback = getFavoriteToastPayload(outcome, langRef.current);
+                                  if (feedback) toast.showToast(feedback);
+                                });
+                              }}
                             >
                               {fav.isFavorite(p.id) ? "♥" : "♡"}
                             </button>

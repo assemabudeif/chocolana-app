@@ -185,6 +185,34 @@
   color: #e6c6ce;
 }
 
+.contactBlock {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.contactLine {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #f3d9df;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.contactPhoneLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #fff6f7;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.contactPhoneLink:hover {
+  color: #f7c0d0;
+}
+
 .bottomBar {
   display: flex;
   justify-content: space-between;

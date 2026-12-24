@@ -1,3 +1,4 @@
+import { CHOCOLANA_STORE_CONTACT } from "@/lib/site-links";
 import { resolveFaqFulfillmentAnswer, type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
 import styles from "./StoreInfo.module.css";
 
@@ -9,7 +10,7 @@ const info = {
     faq: "أسئلة شائعة عن شيكولانا",
     subtitle: "معلومات عن المتجر والطلب قبل ما تبدأ التسوق.",
     questions: [
-      { question: "فين شيكولانا؟", answer: "شيكولانا — قصر السعادة في مدينة ملوي، محافظة المنيا، مصر." },
+      { question: "فين شيكولانا؟", answer: `شيكولانا — قصر السعادة: ${CHOCOLANA_STORE_CONTACT.addressAr}` },
       { question: "إيه أنواع المنتجات؟", answer: "شوكولاتة وسناكس وحلوى وقهوة وهدايا. التشكيلة والإتاحة حسب الكتالوج الحالي." },
       { question: "هل لازم أسجّل حساب؟", answer: "لا، تقدر تطلب كزائر لما الطلبات متاحة. الحساب بيساعدك تحفظ بياناتك وعناوينك في ملوي وتستعيد كلمة السر." },
     ],
@@ -23,7 +24,7 @@ const info = {
     faq: "Frequently asked questions about Chocolana",
     subtitle: "Helpful store and ordering information before you shop.",
     questions: [
-      { question: "Where is Chocolana?", answer: "Chocolana — Palace of Happiness is in Mallawi, Minya, Egypt." },
+      { question: "Where is Chocolana?", answer: `Chocolana — Palace of Happiness: ${CHOCOLANA_STORE_CONTACT.addressEn}` },
       { question: "What can I find at Chocolana?", answer: "Chocolate, snacks, sweets, coffee and gifts. The assortment and availability depend on the current catalog." },
       { question: "Do I need an account?", answer: "No. When ordering is available, you can check out as a guest. An account lets you save your details and addresses in Mallawi and recover your password." },
     ],

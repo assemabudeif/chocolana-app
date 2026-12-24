@@ -46,8 +46,8 @@ export interface UseCustomerFavoritesResult {
   favorites: FavoriteRecord[];
   favoriteIds: Set<string>;
   isFavorite: (productId: string) => boolean;
-  toggleFavorite: (productId: string) => Promise<void>;
-  removeFavorite: (productId: string) => Promise<void>;
+  toggleFavorite: (productId: string) => Promise<"added" | "removed" | "limit" | "failed" | null>;
+  removeFavorite: (productId: string) => Promise<"removed" | "failed" | null>;
   refreshFavorites: () => Promise<void>;
   clearMergeNotice: () => void;
 }
@@ -129,8 +129,8 @@ export function useCustomerFavorites(): UseCustomerFavoritesResult {
   }, [loadForUser, user]);
 
   const toggleFavorite = useCallback(
-    async (productId: string) => {
-      if (!authReady || loading) return;
+    async (productId: string): Promise<"added" | "removed" | "limit" | "failed" | null> => {
+      if (!authReady || loading) return null;
       setError(null);
       const currentlySaved = favoriteIds.has(productId);
       if (!user) {
@@ -138,59 +138,66 @@ export function useCustomerFavorites(): UseCustomerFavoritesResult {
         if (currentlySaved) {
           const updated = writeGuestFavorites(current.filter((id) => id !== productId));
           setRecords(updated.map((id) => ({ productId: id, addedAt: "", available: true })));
-        } else {
-          if (current.length >= MAX_FAVORITES_LIMIT) {
-            setError("limit");
-            return;
-          }
-          const updated = writeGuestFavorites([productId, ...current]);
-          setRecords(updated.map((id) => ({ productId: id, addedAt: "", available: true })));
+          return "removed";
         }
-        return;
+        if (current.length >= MAX_FAVORITES_LIMIT) {
+          setError("limit");
+          return "limit";
+        }
+        const updated = writeGuestFavorites([productId, ...current]);
+        setRecords(updated.map((id) => ({ productId: id, addedAt: "", available: true })));
+        return "added";
       }
 
       const epoch = epochRef.current;
       try {
         if (currentlySaved) {
           await deleteAccountFavorite(user, productId);
-          if (epoch !== epochRef.current) return;
+          if (epoch !== epochRef.current) return null;
           setRecords((prev) => prev.filter((item) => item.productId !== productId));
-        } else {
-          const res = await putAccountFavorite(user, productId);
-          if (epoch !== epochRef.current) return;
-          setRecords((prev) => {
-            const without = prev.filter((item) => item.productId !== productId);
-            return [res.favorite, ...without];
-          });
+          return "removed";
         }
+        const res = await putAccountFavorite(user, productId);
+        if (epoch !== epochRef.current) return null;
+        setRecords((prev) => {
+          const without = prev.filter((item) => item.productId !== productId);
+          return [res.favorite, ...without];
+        });
+        return "added";
       } catch (err) {
-        if (epoch !== epochRef.current) return;
+        if (epoch !== epochRef.current) return null;
         if (err instanceof AccountApiError && (err.status === 409 || err.code === "FAVORITES_LIMIT")) {
           setError("limit");
-        } else {
-          setError("failed");
+          return "limit";
         }
+        setError("failed");
+        return "failed";
       }
     },
     [authReady, favoriteIds, loading, user],
   );
 
   const removeFavorite = useCallback(
-    async (productId: string) => {
-      if (!authReady || loading) return;
+    async (productId: string): Promise<"removed" | "failed" | null> => {
+      if (!authReady || loading) return null;
       setError(null);
       if (!user) {
         const updated = writeGuestFavorites(readGuestFavorites().filter((id) => id !== productId));
         setRecords(updated.map((id) => ({ productId: id, addedAt: "", available: true })));
-        return;
+        return "removed";
       }
       const epoch = epochRef.current;
       try {
         await deleteAccountFavorite(user, productId);
-        if (epoch !== epochRef.current) return;
+        if (epoch !== epochRef.current) return null;
         setRecords((prev) => prev.filter((item) => item.productId !== productId));
+        return "removed";
       } catch {
-        if (epoch === epochRef.current) setError("failed");
+        if (epoch === epochRef.current) {
+          setError("failed");
+          return "failed";
+        }
+        return null;
       }
     },
     [authReady, loading, user],

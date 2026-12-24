@@ -101,6 +101,31 @@ try{
  const mockRes=await fetch(base+"/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clientRequestId:randomUUID(),receiptToken:randomUUID(),expectedTotalPiasters:12300,items:[{productId:"qa-mock",qty:1}],fulfillment:"pickup",paymentMethod:"cod",customer:{name:"QA Mock",phone:"01000001125"}})});
  assert.equal(mockRes.status,409);assert.equal((await mockRes.json()).error.code,"PRODUCT_UNAVAILABLE");assert.equal((await db.collection("products").doc("qa-mock").get()).data().stock,beforeMock);pass("direct mock-only POST denied without stock mutation");
  const hidden=await(await fetch(base+"/product/qa-hidden")).text();assert(!hidden.includes("Hidden QA Secret"));assert(!hidden.includes("اختبار منتج 2"));pass("hidden category metadata does not leak product name");
+
+ // Enhanced PDP + Toast checks on 390px mobile viewport
+ await db.collection("products").doc("qa-rel").set({sku:"qa-rel",slug:"qa-rel",categoryId:"qa-cat-a",active:true,stock:5,pricePiasters:14500,nameAr:"منتج مرتبط",nameEn:"QA Related Treat",descriptionAr:"وصف المنتج",descriptionEn:"Rich test truffle",imageUrl:"/img/test-catalog/mulki-kunafa.jpg",imageUrls:["/img/test-catalog/mulki-kunafa.jpg","/img/test-catalog/coca-coffee.jpg"],tags:[],createdAt:t,updatedAt:t});
+ await p.setViewportSize({width:390,height:844});
+ await ready(p,"/product/qa-rel");
+ await p.getByRole("heading",{name:"QA Related Treat",exact:true}).waitFor();
+ await p.getByRole("heading",{name:"Pickup & payment",exact:true}).waitFor();
+ await p.getByText("Pay in cash at store pickup").waitFor();
+ await p.getByRole("heading",{name:"More from this category",exact:true}).waitFor();
+ await p.getByText("QA One",{exact:true}).waitFor();
+ assert.equal(await p.locator('[data-pdp-sticky="true"]').isVisible(),true);
+ const thumbCount=await p.locator('button[aria-current]').count();assert.equal(thumbCount,1);
+ await btn(p,"QA Related Treat — 2").click();
+ assert.equal(await btn(p,"QA Related Treat — 2").getAttribute("aria-current"),"true");
+ await btn(p,"Quick add to cart").click();
+ await p.getByRole("status").filter({hasText:"Added to cart"}).waitFor();
+ await p.keyboard.press("Escape");
+ await waitForCart(p,"qa-rel",1);
+ await ready(p,"/cart");
+ await btn(p,"Remove").click();
+ await p.getByRole("status").filter({hasText:"Removed from cart"}).waitFor();
+ await btn(p,"Undo").click();
+ await waitForCart(p,"qa-rel",1);
+ pass("PDP sticky bar, gallery thumbnails, related items, and cart undo toast work on mobile");
+
  assert.deepEqual(errors,[]);pass("no runtime page errors");
  console.log("R2 BROWSER CHECKS:",count);
 }finally{if(browser)await browser.close();server.kill("SIGTERM");await db.terminate()}
