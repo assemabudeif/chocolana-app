@@ -283,6 +283,7 @@ describe("SiteFooter", () => {
     expect(faqAr).toContain("للاستفسار عن التوفر");
     expect(faqAr).toContain("تواصل عبر واتساب");
     expect(faqAr).not.toContain("حالة الطلبات");
+    expect(faqAr).not.toContain("متجر معروف");
     expect(faqAr).not.toContain("تجريبي");
     expect(faqEn).toContain(CHOCOLANA_STORE_CONTACT.addressEn);
     expect(faqEn).toContain(CHOCOLANA_STORE_CONTACT.telHref);
@@ -291,7 +292,18 @@ describe("SiteFooter", () => {
     expect(faqEn).toContain("Availability enquiries");
     expect(faqEn).toContain("Message us on WhatsApp");
     expect(faqEn).not.toContain("Order status");
+    expect(faqEn).not.toContain("live catalog");
+    expect(faqEn).not.toContain("verified store");
     expect(faqEn).not.toContain("Demo");
+
+    const faqNoWaAr = renderToStaticMarkup(
+      createElement(StoreInfo, {
+        lang: "ar",
+        status: "ready",
+        settings: { orderingOpen: false, deliveryFeePiasters: null, pickupEnabled: false, demoMode: true, whatsappPhone: null },
+      }),
+    );
+    expect(faqNoWaAr).toContain('href="tel:+201039033094">اتصل بالمتجر مباشرة</a>');
 
     const graph = organizationGraph()["@graph"];
     expect(graph.map((node) => node["@type"])).toEqual(["Organization", "WebSite", "LocalBusiness"]);

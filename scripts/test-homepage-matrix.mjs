@@ -186,6 +186,7 @@ try {
           bodyHasArabicDemo: /تجريبي/.test(bodyText),
           bodyHasEnglishDemo: /\bdemo\b/i.test(bodyText),
           bodyHasInStock: /(?:متوفر|In stock)/.test(bodyText),
+          bodyHasUnavailableBadge: /(?:غير متاح|Unavailable)/.test(bodyText),
           bodyHasFakeEgpPrice: /(?:١\s*ج\.م|1\s*EGP|١٢٥\s*ج\.م|125\s*EGP)/.test(bodyText),
           hasPriceOnRequest: /(?:السعر والتوفر عند الاستفسار|Price and availability on request)/.test(bodyText),
           waHref: waBtn ? waBtn.getAttribute("href") : null,
@@ -216,6 +217,7 @@ try {
       assert.equal(metrics.bodyHasArabicDemo, false, `Found Arabic demo text at ${lang} ${width}`);
       assert.equal(metrics.bodyHasEnglishDemo, false, `Found English demo text at ${lang} ${width}`);
       assert.equal(metrics.bodyHasInStock, false, `Found In-stock badge text at ${lang} ${width}`);
+      assert.equal(metrics.bodyHasUnavailableBadge, false, `Found Unavailable badge text in inquiry mode at ${lang} ${width}`);
       assert.equal(metrics.bodyHasFakeEgpPrice, false, `Found fake price at ${lang} ${width}`);
       assert.equal(metrics.hasPriceOnRequest, true, `Missing price-on-request text at ${lang} ${width}`);
       assert(metrics.waHref?.startsWith("https://wa.me/201039033094?text="), `Invalid WA href: ${metrics.waHref}`);

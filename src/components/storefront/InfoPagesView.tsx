@@ -54,6 +54,8 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
   const fulfillmentCopy = resolveFulfillmentCopy(lang, status, settings);
   const whatsappPhone = settings?.whatsappPhone?.trim() || null;
   const whatsappHref = whatsappPhone ? `https://wa.me/${encodeURIComponent(whatsappPhone)}` : null;
+  const phoneHref = CHOCOLANA_STORE_CONTACT.telHref;
+  const hasCallablePhone = Boolean(CHOCOLANA_STORE_CONTACT.phoneDisplay && phoneHref.startsWith("tel:"));
   const isOrderingOpen = status === "ready" && Boolean(settings?.orderingOpen) && settings?.demoMode === false;
 
   return (
@@ -89,34 +91,39 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
                   {CHOCOLANA_STORE_CONTACT.phoneDisplay}
                 </a>
               </p>
-              <p style={{ margin: 0 }}>
-                {isOrderingOpen ? (
-                  <>
-                    <strong>{lang === "ar" ? "حالة الطلبات:" : "Order status:"}</strong>{" "}
-                    {fulfillmentCopy.footerBadge}
-                  </>
-                ) : (
-                  <>
-                    <strong>{lang === "ar" ? "للاستفسار عن التوفر:" : "Availability enquiries:"}</strong>{" "}
-                    {whatsappHref
-                      ? lang === "ar"
-                        ? "تواصل عبر واتساب"
-                        : "Message us on WhatsApp"
-                      : lang === "ar"
-                        ? "اتصل بالمتجر مباشرة"
-                        : "Call the store directly"}
-                  </>
-                )}
-              </p>
+              {(isOrderingOpen || Boolean(whatsappHref) || hasCallablePhone) && (
+                <p style={{ margin: "8px 0 0" }}>
+                  {isOrderingOpen ? (
+                    <>
+                      <strong>{lang === "ar" ? "حالة الطلبات:" : "Order status:"}</strong>{" "}
+                      {fulfillmentCopy.footerBadge}
+                    </>
+                  ) : whatsappHref ? (
+                    <>
+                      <strong>{lang === "ar" ? "للاستفسار عن التوفر:" : "Availability enquiries:"}</strong>{" "}
+                      {lang === "ar" ? "تواصل عبر واتساب" : "Message us on WhatsApp"}
+                    </>
+                  ) : (
+                    <>
+                      <strong>{lang === "ar" ? "للاستفسار عن التوفر:" : "Availability enquiries:"}</strong>{" "}
+                      <a href={phoneHref} style={{ textDecoration: "underline", fontWeight: 700 }}>
+                        {lang === "ar" ? "اتصل بالمتجر مباشرة" : "Call the store directly"}
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
             </div>
             <div className={styles.actions}>
-              <a
-                href={CHOCOLANA_STORE_CONTACT.telHref}
-                className={styles.primaryBtn}
-              >
-                {lang === "ar" ? "اتصل:" : "Call"}{" "}
-                <span dir="ltr">{CHOCOLANA_STORE_CONTACT.phoneDisplay}</span>
-              </a>
+              {hasCallablePhone && (
+                <a
+                  href={phoneHref}
+                  className={styles.primaryBtn}
+                >
+                  {lang === "ar" ? "اتصل:" : "Call"}{" "}
+                  <span dir="ltr">{CHOCOLANA_STORE_CONTACT.phoneDisplay}</span>
+                </a>
+              )}
               {whatsappHref && (
                 <a
                   href={whatsappHref}

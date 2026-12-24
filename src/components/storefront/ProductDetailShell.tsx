@@ -446,16 +446,12 @@ export default function ProductDetailShell({ id }: { id: string }) {
               </div>
 
               <div>
-                {(!inquiry.isInquiryOnly || badges.stockTone === "soldout") && (
+                {!inquiry.isInquiryOnly && (
                   <div className={styles.badges}>
                     <span className={stockBadgeClass(badges.stockTone)}>
-                      {inquiry.isInquiryOnly
-                        ? lang === "ar"
-                          ? "غير متاح"
-                          : "Unavailable"
-                        : badges.stockLabel}
+                      {badges.stockLabel}
                     </span>
-                    {!inquiry.isInquiryOnly && badges.discountLabel && (
+                    {badges.discountLabel && (
                       <span className={styles.salePill}>{badges.discountLabel}</span>
                     )}
                   </div>

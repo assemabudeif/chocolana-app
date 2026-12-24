@@ -17,12 +17,12 @@ const info = {
       {
         key: "assortment",
         title: "تشكيلة متنوعة",
-        body: "شوكولاتة وسناكس وحلوى وقهوة وهدايا في مكان واحد حسب الكتالوج المتاح.",
+        body: "شوكولاتة وسناكس وحلوى وقهوة وهدايا، حسب المتاح حاليًا.",
       },
       {
         key: "location",
         title: "في قلب ملوي",
-        body: "متجر معروف في ملوي، محافظة المنيا، بتفاصيل عنوان واضحة للتواصل والزيارة.",
+        body: "في ملوي، محافظة المنيا، مع عنوان ووسائل تواصل واضحة للزيارة والاستفسار.",
       },
       {
         key: "bilingual",
@@ -59,12 +59,12 @@ const info = {
       {
         key: "assortment",
         title: "Curated assortment",
-        body: "Chocolate, snacks, sweets, coffee, and gifts organized by category from the live catalog.",
+        body: "Chocolate, snacks, sweets, coffee, and gifts, depending on current availability.",
       },
       {
         key: "location",
         title: "In Mallawi",
-        body: "Located in Mallawi, Minya, Egypt with verified store address and contact options.",
+        body: "In Mallawi, Minya, with clear address and contact details for visits and enquiries.",
       },
       {
         key: "bilingual",
@@ -102,6 +102,8 @@ export default function StoreInfo({lang,status,settings,faqOnly=false}:{
   const fulfillmentCopy=resolveFulfillmentCopy(lang,status,settings);
   const addressText=lang==="ar"?CHOCOLANA_STORE_CONTACT.addressAr:CHOCOLANA_STORE_CONTACT.addressEn;
   const whatsappPhone=settings?.whatsappPhone?.trim()||null;
+  const phoneHref=CHOCOLANA_STORE_CONTACT.telHref;
+  const hasCallablePhone=Boolean(CHOCOLANA_STORE_CONTACT.phoneDisplay&&phoneHref.startsWith("tel:"));
   const isOrderingOpen=status==="ready"&&Boolean(settings?.orderingOpen)&&settings?.demoMode===false;
 
   return (
@@ -137,24 +139,32 @@ export default function StoreInfo({lang,status,settings,faqOnly=false}:{
                   <span className={styles.metaLabel}>{t.addressLabel}</span>
                   <p className={styles.addressValue}>{addressText}</p>
                 </div>
-                <p className={styles.statusPill}>
-                  {isOrderingOpen ? (
-                    <>
-                      <strong>{t.statusLabel}:</strong> {fulfillmentCopy.footerBadge}
-                    </>
-                  ) : (
-                    <>
-                      <strong>{t.inquiryLabel}:</strong>{" "}
-                      {whatsappPhone ? t.whatsappActionLabel : t.callStoreFallback}
-                    </>
-                  )}
-                </p>
+                {(isOrderingOpen || Boolean(whatsappPhone) || hasCallablePhone) && (
+                  <p className={styles.statusPill}>
+                    {isOrderingOpen ? (
+                      <>
+                        <strong>{t.statusLabel}:</strong> {fulfillmentCopy.footerBadge}
+                      </>
+                    ) : whatsappPhone ? (
+                      <>
+                        <strong>{t.inquiryLabel}:</strong> {t.whatsappActionLabel}
+                      </>
+                    ) : (
+                      <>
+                        <strong>{t.inquiryLabel}:</strong>{" "}
+                        <a href={phoneHref}>{t.callStoreFallback}</a>
+                      </>
+                    )}
+                  </p>
+                )}
               </div>
               <div className={styles.visitActions}>
-                <a href={CHOCOLANA_STORE_CONTACT.telHref} className={styles.contactBtnPrimary}>
-                  <span>{t.callLabel}</span>
-                  <span dir="ltr">{CHOCOLANA_STORE_CONTACT.phoneDisplay}</span>
-                </a>
+                {hasCallablePhone && (
+                  <a href={phoneHref} className={styles.contactBtnPrimary}>
+                    <span>{t.callLabel}</span>
+                    <span dir="ltr">{CHOCOLANA_STORE_CONTACT.phoneDisplay}</span>
+                  </a>
+                )}
                 {whatsappPhone && (
                   <a
                     href={`https://wa.me/${encodeURIComponent(whatsappPhone)}`}

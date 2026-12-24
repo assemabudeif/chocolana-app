@@ -318,7 +318,7 @@ export default function CategoryView({ id }: { id: string }) {
                         <Link href={`/product/${encodeURIComponent(p.id)}`} className={styles.mediaFrame}>
                           <CategoryProductThumb src={p.imageUrl || p.imageUrls?.[0]} alt={pName} />
                         </Link>
-                        {p.stock <= 0 && (
+                        {!inquiry.isInquiryOnly && p.stock <= 0 && (
                           <div className={styles.badges}>
                             <span className={styles.soldPill}>{lang === "ar" ? "غير متاح" : "Unavailable"}</span>
                           </div>

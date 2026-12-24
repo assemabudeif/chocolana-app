@@ -155,10 +155,10 @@ const copy = {
     account: "My account",
     cart: "Cart",
     tagline2: "Curated Chocolate & Gifts",
-    hero: "Crafted moments begin with fine chocolate",
+    hero: "Moments of happiness begin with a piece of chocolate",
     shop: "Explore products",
     contactCta: "Contact us",
-    categoriesHeading: "Shop by category",
+    categoriesHeading: "Browse by category",
     categoriesEyebrow: "Categories",
     selectedProducts: "Selected products",
     viewAll: "View all",
@@ -378,6 +378,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   const flags = catalog?.flags ? normalizeFeatureFlags(catalog.flags) : DEFAULT_FEATURE_FLAGS;
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : loadError || !settings ? "error" : "ready";
   const fulfillmentCopy = resolveFulfillmentCopy(lang, settingsStatus, settings);
+  const isInquiryContext = settingsStatus !== "ready" || !settings?.orderingOpen || settings?.demoMode !== false;
 
   function add(product: Product, qty = 1) {
     const before = cart[product.id] ?? 0;
@@ -446,7 +447,9 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
             <div className={styles.sectionHeaderCompact}>
               <div>
                 <p className={styles.eyebrow}>{t.categoriesEyebrow}</p>
-                <h2 id="categories-heading">{t.categoriesHeading}</h2>
+                <h2 id="categories-heading">
+                  {lang === "en" && !isInquiryContext ? "Shop by category" : t.categoriesHeading}
+                </h2>
               </div>
             </div>
             <div className={styles.categoriesShowcase}>
@@ -569,9 +572,9 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                   <article key={p.id} className={styles.card}>
                     <div className={styles.cardMedia}>
                       <ProductImage product={p} label={displayName} />
-                      {isUnavailable ? (
+                      {!inquiry.isInquiryOnly && isUnavailable ? (
                         <span className={styles.soldBadge}>{t.unavailableBadge}</span>
-                      ) : discountPct > 0 ? (
+                      ) : !inquiry.isInquiryOnly && discountPct > 0 ? (
                         <span className={styles.saleBadge}>-{discountPct}%</span>
                       ) : null}
                       {flags.customerAccounts && (
