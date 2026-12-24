@@ -27,6 +27,7 @@ export interface CreatedOrder {
   orderId: string; orderNumber: string; status: OrderStatus;
   subtotalPiasters: number; deliveryFeePiasters: number; totalPiasters: number; replayed: boolean;
   customerLinked: boolean;
+  isTest?: boolean;
 }
 
 /**
@@ -58,6 +59,7 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
         subtotalPiasters: o.subtotalPiasters, deliveryFeePiasters: o.deliveryFeePiasters,
         totalPiasters: o.totalPiasters, replayed: true,
         customerLinked: typeof o.customerUid === "string" && o.customerUid.length > 0,
+        ...(o.isTest === true ? { isTest: true } : {}),
       };
     }
     let effectiveAddress = input.address;
@@ -112,6 +114,12 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
       if (isMockTaggedProduct(p.tags)) {
         throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Product ${item.productId} is unavailable`);
       }
+      const isDemoOrTestProduct =
+        snap.id.startsWith("demo-prod-") ||
+        (Array.isArray(p.tags) && p.tags.some((t) => typeof t === "string" && /^(demo|test)$/i.test(t.trim())));
+      if (settings.demoMode === false && isDemoOrTestProduct) {
+        throw new ApiError(409, "PRODUCT_UNAVAILABLE", `Demo/test product ${item.productId} cannot be ordered while demoMode is off`);
+      }
       if (Array.isArray(p.tags)) {
         for (const tag of p.tags) {
           if (tag === "test" || tag === "demo") orderTagSet.add(tag);
@@ -136,17 +144,18 @@ export async function createOrder(input: CreateOrderInput, trustedIp?: string, c
       tx.update(productRefs[idx], { stock: FieldValue.increment(-line.qty), updatedAt: now });
     });
     const orderTags = Array.from(orderTagSet);
+    const isTestOrder = orderTags.includes("test") || orderTags.includes("demo");
     tx.set(orderRef, {
       orderNumber: number, clientRequestId: input.clientRequestId, items: lines,
       ...totals, currency: "EGP", fulfillment: input.fulfillment, paymentMethod: input.paymentMethod,
       customer: input.customer, address: effectiveAddress ?? null,
       customerUid: customerUid ?? null,
-      ...(orderTags.length > 0 ? { tags: orderTags, isTest: orderTags.includes("test") || orderTags.includes("demo") } : {}),
+      ...(orderTags.length > 0 ? { tags: orderTags, isTest: isTestOrder } : {}),
       status: "pending", stockRestored: false, createdAt: now, updatedAt: now,
     });
     tx.set(idemRef, { orderId: orderRef.id, payloadHash, receiptTokenHash:digest(input.receiptToken), createdAt: now });
     rates.forEach(({ref,start,count})=>tx.set(ref,{windowStart:start,count:count+1,updatedAt:now}));
-    return { orderId: orderRef.id, orderNumber: number, status: "pending" as OrderStatus, ...totals, replayed: false, customerLinked: Boolean(customerUid) };
+    return { orderId: orderRef.id, orderNumber: number, status: "pending" as OrderStatus, ...totals, replayed: false, customerLinked: Boolean(customerUid), ...(isTestOrder ? { isTest: true } : {}) };
   });
 }
 
@@ -164,11 +173,17 @@ export async function updateOrderStatus(orderId: string, next: OrderStatus) {
     const now = Timestamp.now();
     const patch: Record<string, unknown> = { status: next, updatedAt: now };
     if (next === "cancelled" && order.stockRestored !== true) {
-      for (const line of order.items as OrderLine[]) {
-        tx.update(firestore.collection("products").doc(line.productId), {
-          stock: FieldValue.increment(line.qty), updatedAt: now,
-        });
-      }
+      const items = Array.isArray(order.items) ? (order.items as OrderLine[]) : [];
+      const prodRefs = items.map((line) => firestore.collection("products").doc(line.productId));
+      const prodSnaps = await Promise.all(prodRefs.map((ref) => tx.get(ref)));
+      items.forEach((line, idx) => {
+        if (prodSnaps[idx]?.exists) {
+          tx.update(prodRefs[idx], {
+            stock: FieldValue.increment(line.qty),
+            updatedAt: now,
+          });
+        }
+      });
       patch.stockRestored = true;
     }
     tx.update(orderRef, patch);
@@ -184,5 +199,5 @@ export async function recoverOrderReceipt(clientRequestId:string,receiptToken:st
   const doc=await firestore.collection("orders").doc(idempotency.data()!.orderId as string).get();
   if(!doc.exists) throw new ApiError(404,"ORDER_NOT_FOUND","Order not found");
   const o=doc.data()!;
-  return {orderId:doc.id,orderNumber:o.orderNumber,subtotalPiasters:o.subtotalPiasters,deliveryFeePiasters:o.deliveryFeePiasters,totalPiasters:o.totalPiasters,status:o.status};
+  return {orderId:doc.id,orderNumber:o.orderNumber,subtotalPiasters:o.subtotalPiasters,deliveryFeePiasters:o.deliveryFeePiasters,totalPiasters:o.totalPiasters,status:o.status,...(o.isTest===true?{isTest:true}:{})};
 }

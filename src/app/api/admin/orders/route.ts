@@ -12,6 +12,7 @@ export async function GET(req: Request) {
     let query = db().collection("orders").orderBy("createdAt", "desc").limit(200);
     if (status) query = db().collection("orders").where("status", "==", status).orderBy("createdAt", "desc").limit(200);
     const snap = await query.get();
-    return Response.json({ orders: snap.docs.map((d) => serialize(d.id, d.data())) });
+    const visible = snap.docs.filter((d) => d.data()?.archived !== true);
+    return Response.json({ orders: visible.map((d) => serialize(d.id, d.data())) });
   } catch (err) { return errorResponse(err); }
 }

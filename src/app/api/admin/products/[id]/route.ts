@@ -30,9 +30,26 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   try {
     await requireAdmin(req);
     const { id } = await params;
-    const ref = db().collection("products").doc(id);
+    const firestore = db();
+    const ref = firestore.collection("products").doc(id);
     const snap = await ref.get();
     if (!snap.exists) throw new ApiError(404, "PRODUCT_UNAVAILABLE", "Product not found");
+
+    const allOrders = await firestore.collection("orders").get();
+    const referencedByOrder = allOrders.docs.some((orderDoc) => {
+      const items = orderDoc.data()?.items;
+      return Array.isArray(items) && items.some((line) => line?.productId === id);
+    });
+    if (referencedByOrder) {
+      await ref.update({ active: false, updatedAt: Timestamp.now() });
+      const updated = await ref.get();
+      return Response.json({
+        deleted: false,
+        deactivated: true,
+        product: serialize(updated.id, updated.data()),
+      });
+    }
+
     await ref.delete();
     return Response.json({ deleted: true, id });
   } catch (err) { return errorResponse(err); }

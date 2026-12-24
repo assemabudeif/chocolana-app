@@ -57,7 +57,7 @@ const headerCopy = {
     cart: "السلة",
     languageBtn: "English",
     officialPage: "صفحة شيكولانا على فيسبوك",
-    demoBanner: "المتجر في مرحلة التجهيز، الأسعار والمنتجات للعرض.",
+    demoBanner: "المتجر في مرحلة التجهيز — المنتجات والأسعار للعرض التجريبي فقط وليست طلبات بيع حقيقية.",
   },
   en: {
     brand: "Chocolana",
@@ -80,7 +80,7 @@ const headerCopy = {
     cart: "Cart",
     languageBtn: "العربية",
     officialPage: "Chocolana on Facebook",
-    demoBanner: "Store in setup mode — prices and products are for demo display.",
+    demoBanner: "Store in setup mode — items and prices are for demo display only, not live sales.",
   },
 } as const;
 
@@ -127,7 +127,7 @@ export default function SiteHeader({
   const showOrders = flags ? flags.customerAccounts || flags.orderTracking : true;
   const t = headerCopy[lang];
   const fulfillment = resolveFulfillmentCopy(lang, settingsStatus, settings);
-  const showDemoBanner = settingsStatus !== "error" && (settings ? settings.demoMode !== false : true);
+  const showDemoBanner = settings?.demoMode !== false;
 
   useEffect(() => {
     if (!menuOpen) return;

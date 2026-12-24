@@ -261,6 +261,22 @@ export function clearStoredOrderAttempt(ownerNamespace = "guest") {
   } catch {}
 }
 
+/**
+ * Clears only the specific attempt that failed verification (404),
+ * then returns any remaining guest attempt so a committed guest order is
+ * preserved and checked before creating fresh checkout IDs (#614/#615/#616).
+ */
+export function resetNotFoundOrderAttempt(
+  inspectedNamespace: string,
+  options: { customerAccountsEnabled: boolean },
+): OrderAttempt | null {
+  clearStoredOrderAttempt(inspectedNamespace);
+  if (inspectedNamespace !== "guest" && !options.customerAccountsEnabled) {
+    return readStoredOrderAttempt("guest");
+  }
+  return null;
+}
+
 export function isMockOnlyProduct(p: { tags?: string[] }): boolean {
   return Array.isArray(p.tags) && p.tags.some((tag) => typeof tag === "string" && /^mock(-only)?$/i.test(tag.trim()));
 }

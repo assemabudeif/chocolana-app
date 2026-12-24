@@ -14,7 +14,7 @@ const info = {
       { question: "هل لازم أسجّل حساب؟", answer: "لا، تقدر تطلب كزائر لما الطلبات متاحة. الحساب بيساعدك تحفظ بياناتك وعناوينك في ملوي وتستعيد كلمة السر." },
     ],
     fulfillment: "إزاي أستلم الطلب؟",
-    demoNotice: "بعض بيانات المنتجات والأسعار في الكتالوج تجريبية للمعاينة، وليست أسعار البيع المعتمدة.",
+    demoNotice: "المنتجات والأسعار المعروضة حاليًا تجريبية للمعاينة، وليست أسعار البيع المعتمدة.",
   },
   en: {
     brand: "Chocolana — Palace of Happiness",
@@ -28,7 +28,7 @@ const info = {
       { question: "Do I need an account?", answer: "No. When ordering is available, you can check out as a guest. An account lets you save your details and addresses in Mallawi and recover your password." },
     ],
     fulfillment: "How can I receive my order?",
-    demoNotice: "Some catalog products and prices are demonstration data, not confirmed retail prices.",
+    demoNotice: "The products and prices currently shown are for demo preview only, not confirmed retail prices.",
   },
 } as const;
 

@@ -122,6 +122,34 @@ export function resolveFulfillmentCopy(
         };
   }
 
+  if (settings.demoMode === true) {
+    return lang === "ar"
+      ? {
+          heroText: `${storeDescAr} المتجر حاليًا في مرحلة التجهيز والمعاينة التجريبية.`,
+          perks: [
+            { key: "city", label: `شيكولانا — ${cityAr}`, icon: "⌖" },
+            { key: "craft", label: "شوكولاتة وهدايا", icon: "◆" },
+            { key: "setup", label: "عرض تجريبي قبل الإطلاق", icon: "◈" },
+          ],
+          footerSummary: `${storeDescAr} المتجر حاليًا في مرحلة التجهيز والمعاينة.`,
+          footerBadge: "وضع التجهيز — عرض تجريبي",
+          footerFulfillmentLinkLabel: "حالة التجهيز",
+          faqFulfillmentAnswer: "خيارات التوصيل والاستلام والدفع هتظهر هنا بعد انتهاء تجهيز المتجر وإضافة بيانات العميل.",
+        }
+      : {
+          heroText: `${storeDescEn} Store setup and demo preview are currently in progress.`,
+          perks: [
+            { key: "city", label: `Chocolana — ${cityEn}`, icon: "⌖" },
+            { key: "craft", label: "Chocolates & gifts", icon: "◆" },
+            { key: "setup", label: "Pre-launch demo preview", icon: "◈" },
+          ],
+          footerSummary: `${storeDescEn} Store setup and demo preview are in progress.`,
+          footerBadge: "Setup mode — demo preview",
+          footerFulfillmentLinkLabel: "Setup status",
+          faqFulfillmentAnswer: "Delivery, pickup, and payment options will appear here once store setup is complete and the client's details are added.",
+        };
+  }
+
   const orderingOpen = Boolean(settings.orderingOpen);
   const deliveryActive =
     orderingOpen &&

@@ -23,6 +23,7 @@ import {
   readStoredCart,
   readStoredLang,
   readStoredOrderAttempt,
+  resetNotFoundOrderAttempt,
   writeStoredCart,
   writeStoredLang,
   writeStoredOrderAttempt,
@@ -42,6 +43,7 @@ interface OrderConfirmation {
   totalPiasters: number;
   status: string;
   customerLinked?: boolean;
+  isTest?: boolean;
 }
 
 class OrderRequestError extends Error {
@@ -82,7 +84,9 @@ const copy = {
     subtotal: "المجموع الفرعي",
     deliveryFee: "رسوم التوصيل",
     total: "الإجمالي",
-    demoCheckoutNotice: "تنبيه: المتجر في مرحلة التجهيز — المنتجات والأسعار المعروضة للتجربة، وأي طلب يُرسل الآن يُسجَّل كطلب اختبار.",
+    demoCheckoutNotice: "تنبيه: المتجر في مرحلة التجهيز — المنتجات والأسعار المعروضة للتجربة فقط، وأي طلب يُرسل الآن هو طلب تجريبي للاختبار وليس طلب بيع حقيقي.",
+    demoOrderBadge: "طلب تجريبي",
+    demoConfirmedNote: "ده طلب تجريبي، ومش هيتجهّز ولا هيتسلّم ولا هيتوصّل.",
     cod: "الدفع نقداً عند التوصيل",
     cashOnPickup: "الدفع نقداً عند الاستلام من المحل",
     cashAtHandover: "الدفع نقداً عند التوصيل",
@@ -141,7 +145,9 @@ const copy = {
     subtotal: "Subtotal",
     deliveryFee: "Delivery fee",
     total: "Total",
-    demoCheckoutNotice: "Notice: Store is in setup mode — items and prices are for demo display, and orders placed now are recorded as test orders.",
+    demoCheckoutNotice: "Notice: Store is in setup mode — items and prices are for demo display only, and any order placed now is a test order, not a live commercial sale.",
+    demoOrderBadge: "Test / Demo order",
+    demoConfirmedNote: "This is a test order and won't be prepared, delivered, or available for pickup.",
     cod: "Pay in cash on delivery",
     cashOnPickup: "Pay in cash at store pickup",
     cashAtHandover: "Pay in cash on delivery",
@@ -198,8 +204,14 @@ export default function CheckoutPageView() {
   const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(null);
   const [copiedOrder, setCopiedOrder] = useState(false);
   const [hasAttempt, setHasAttempt] = useState(false);
-  const [receiptNotFound, setReceiptNotFound] = useState(false);
+  const [activeAttemptMeta, setActiveAttemptMeta] = useState<{ id: string; ownerNamespace: string } | null>(null);
+  const [notFoundAttempt, setNotFoundAttempt] = useState<{ id: string; ownerNamespace: string } | null>(null);
   const attemptRef = useRef<OrderAttempt | null>(null);
+  const syncAttempt = useCallback((next: OrderAttempt | null) => {
+    attemptRef.current = next;
+    setHasAttempt(Boolean(next));
+    setActiveAttemptMeta(next ? { id: next.id, ownerNamespace: next.ownerNamespace ?? "guest" } : null);
+  }, []);
   const userRef = useRef(user);
   userRef.current = user;
   const flagsRef = useRef(flags);
@@ -225,8 +237,7 @@ export default function CheckoutPageView() {
           (userRef.current ? readStoredOrderAttempt(`uid:${userRef.current.uid}`) : null) ??
           readStoredOrderAttempt("guest");
         if (preservedAttempt) {
-          attemptRef.current = preservedAttempt;
-          setHasAttempt(true);
+          syncAttempt(preservedAttempt);
         }
       }
       if (data.settings) {
@@ -245,7 +256,7 @@ export default function CheckoutPageView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [syncAttempt]);
 
   useEffect(() => {
     const epochTracker = authEpochRef;
@@ -275,14 +286,16 @@ export default function CheckoutPageView() {
         setStreet("");
         setNotes("");
         setConfirmation(null);
+        setNotFoundAttempt(null);
         setErrorMsg("");
         operationRef.current = false;
         setBusy(false);
       }
 
-      const scopedAttempt = readStoredOrderAttempt(nextNs);
-      attemptRef.current = scopedAttempt;
-      setHasAttempt(Boolean(scopedAttempt));
+      const scopedAttempt =
+        readStoredOrderAttempt(nextNs) ??
+        (!flagsRef.current.customerAccounts && nextNs !== "guest" ? readStoredOrderAttempt("guest") : null);
+      syncAttempt(scopedAttempt);
 
       if (!nextUser || !flagsRef.current.customerAccounts) return;
 
@@ -309,7 +322,7 @@ export default function CheckoutPageView() {
       window.removeEventListener("storage", syncCart);
       window.removeEventListener("chocolana-cart-updated", syncCart);
     };
-  }, [loadCatalog]);
+  }, [loadCatalog, syncAttempt]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -342,30 +355,54 @@ export default function CheckoutPageView() {
   const activeUser = flags.customerAccounts ? user : null;
   const usingSavedAddressCheck = Boolean(activeUser);
 
+  const receiptNotFound = Boolean(
+    notFoundAttempt &&
+      activeAttemptMeta &&
+      notFoundAttempt.id === activeAttemptMeta.id &&
+      notFoundAttempt.ownerNamespace === activeAttemptMeta.ownerNamespace,
+  );
+
   function localizeOrderError(code: string): string {
     return (t.errors as Record<string, string>)[code] ?? t.errors.FALLBACK;
   }
 
-  function startFreshGuestOrder() {
-    clearStoredOrderAttempt("guest");
-    if (userRef.current) {
-      clearStoredOrderAttempt(`uid:${userRef.current.uid}`);
-    }
-    const freshNs = activeUser ? `uid:${activeUser.uid}` : "guest";
-    clearStoredOrderAttempt(freshNs);
-    attemptRef.current = null;
-    setHasAttempt(false);
-    setReceiptNotFound(false);
+  async function startFreshGuestOrder() {
+    if (operationRef.current) return;
+    const inspected = attemptRef.current;
+    const clearedNs =
+      notFoundAttempt?.ownerNamespace ??
+      inspected?.ownerNamespace ??
+      (activeUser ? `uid:${activeUser.uid}` : "guest");
+    const remainingGuestAttempt = resetNotFoundOrderAttempt(clearedNs, {
+      customerAccountsEnabled: flagsRef.current.customerAccounts,
+    });
+    setNotFoundAttempt(null);
     setErrorMsg("");
+    syncAttempt(remainingGuestAttempt);
+    if (!remainingGuestAttempt) return;
+
+    const epoch = authEpochRef.current;
+    operationRef.current = true;
+    setBusy(true);
+    try {
+      const status = await recoverPreviousOrder(epoch);
+      if (epoch === authEpochRef.current && status !== "found") {
+        setErrorMsg(status === "not_found" ? t.receiptNotFoundNotice : t.errors.PENDING_ATTEMPT);
+      }
+    } finally {
+      if (epoch === authEpochRef.current) {
+        operationRef.current = false;
+        setBusy(false);
+      }
+    }
   }
 
   function completeOrder(result: OrderConfirmation, nsOverride?: string) {
     setConfirmation(result);
     setCart({});
     writeStoredCart({});
-    attemptRef.current = null;
-    setHasAttempt(false);
-    setReceiptNotFound(false);
+    syncAttempt(null);
+    setNotFoundAttempt(null);
     clearStoredOrderAttempt(nsOverride ?? ownerNsRef.current ?? "guest");
     void loadCatalog();
   }
@@ -392,7 +429,10 @@ export default function CheckoutPageView() {
       });
       if (expectedEpoch !== authEpochRef.current) return "error";
       if (res.status === 404) {
-        setReceiptNotFound(true);
+        setNotFoundAttempt({
+          id: currentAttempt.id,
+          ownerNamespace: currentAttempt.ownerNamespace ?? "guest",
+        });
         return "not_found";
       }
       if (!res.ok) return "error";
@@ -406,6 +446,7 @@ export default function CheckoutPageView() {
         totalPiasters: data.totalPiasters ?? 0,
         status: data.status ?? "pending",
         customerLinked: currentAttempt.ownerNamespace !== undefined && currentAttempt.ownerNamespace !== "guest",
+        isTest: data.isTest === true,
       }, currentAttempt.ownerNamespace ?? ownerNs);
       return "found";
     } catch {
@@ -455,6 +496,14 @@ export default function CheckoutPageView() {
       if (submitEpoch !== authEpochRef.current) return;
       const fingerprint = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 
+      const preservedBeforeCreate =
+        attemptRef.current ??
+        readStoredOrderAttempt(ownerNs) ??
+        (!flagsRef.current.customerAccounts ? readStoredOrderAttempt("guest") : null);
+      if (preservedBeforeCreate && !attemptRef.current) {
+        syncAttempt(preservedBeforeCreate);
+      }
+
       if (attemptRef.current && attemptRef.current.fingerprint !== fingerprint) {
         const recovered = await recoverPreviousOrder(submitEpoch);
         if (recovered === "found") return;
@@ -463,20 +512,22 @@ export default function CheckoutPageView() {
         return;
       }
 
+      let submittedAttempt = attemptRef.current;
       if (
-        !attemptRef.current ||
-        attemptRef.current.fingerprint !== fingerprint ||
-        (attemptRef.current.ownerNamespace ?? "guest") !== ownerNs
+        !submittedAttempt ||
+        submittedAttempt.fingerprint !== fingerprint ||
+        (submittedAttempt.ownerNamespace ?? "guest") !== ownerNs
       ) {
-        attemptRef.current = {
+        submittedAttempt = {
           fingerprint,
           id: crypto.randomUUID(),
           receiptToken: crypto.randomUUID(),
           ownerNamespace: ownerNs,
         };
+        syncAttempt(submittedAttempt);
+      } else {
+        setHasAttempt(true);
       }
-      setHasAttempt(true);
-      const submittedAttempt = attemptRef.current;
       writeStoredOrderAttempt(submittedAttempt, ownerNs);
 
       const postWithOptionalAuth = async (forceRefresh: boolean) => {
@@ -533,9 +584,8 @@ export default function CheckoutPageView() {
       }
       if (submitEpoch !== authEpochRef.current) return;
       if (err instanceof OrderRequestError && err.status >= 400 && err.status < 500 && err.code !== "IDEMPOTENCY_KEY_REUSED" && err.code !== "UNAUTHORIZED") {
-        attemptRef.current = null;
+        syncAttempt(null);
         clearStoredOrderAttempt(ownerNs);
-        setHasAttempt(false);
       }
       setErrorMsg(err instanceof OrderRequestError ? localizeOrderError(err.code) : t.errors.FALLBACK);
     } finally {
@@ -568,9 +618,17 @@ export default function CheckoutPageView() {
           <section className={styles.card}>
             <div className={styles.badges}>
               <span className={styles.pill}>{localizeOrderStatus(lang, confirmation.status)}</span>
+              {confirmation.isTest === true && (
+                <span className={styles.demoPill}>{t.demoOrderBadge}</span>
+              )}
               {confirmation.customerLinked && <span className={styles.demoPill}>{t.linkedBadge}</span>}
             </div>
             <h1 className={styles.title}>{t.confirmedTitle}</h1>
+            {confirmation.isTest === true && (
+              <p className={styles.notice} role="note" style={{ marginBottom: 12 }}>
+                {t.demoConfirmedNote}
+              </p>
+            )}
             <div className={styles.actions} style={{ alignItems: "center", marginBottom: 10 }}>
               <p className={styles.price} style={{ margin: 0 }} title={confirmation.orderNumber}>
                 {t.orderNo}: <span dir="ltr">{confirmation.orderNumber.length > 22 ? `${confirmation.orderNumber.slice(0, 14)}…${confirmation.orderNumber.slice(-4)}` : confirmation.orderNumber}</span>
@@ -606,6 +664,12 @@ export default function CheckoutPageView() {
           <section className={styles.card}>
             <h1 className={styles.title}>{t.title}</h1>
 
+            {settings?.demoMode !== false && (
+              <p className={styles.notice} role="note" style={{ marginBottom: 14 }}>
+                {t.demoCheckoutNotice}
+              </p>
+            )}
+
             {hasAttempt && (
               <div className={styles.notice} style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
                 <button type="button" className={styles.secondaryBtn} disabled={busy} onClick={() => {
@@ -626,7 +690,7 @@ export default function CheckoutPageView() {
                     type="button"
                     className={styles.primaryBtn}
                     disabled={busy}
-                    onClick={startFreshGuestOrder}
+                    onClick={() => void startFreshGuestOrder()}
                   >
                     {t.startFreshGuestBtn}
                   </button>
@@ -765,12 +829,6 @@ export default function CheckoutPageView() {
                       </>
                     )}
                   </div>
-                )}
-
-                {settings && settings.demoMode !== false && (
-                  <p className={styles.notice} role="note">
-                    {t.demoCheckoutNotice}
-                  </p>
                 )}
 
                 <div className={styles.rowCard}>

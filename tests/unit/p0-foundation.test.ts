@@ -1,3 +1,4 @@
+import { join, resolve } from "node:path";
 import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -79,6 +80,14 @@ vi.mock("@/lib/firebase-admin", () => {
       const prev = opts?.merge ? (fakeState.docs.get(path) ?? {}) : {};
       fakeState.docs.set(path, applyMerge(prev, data));
     },
+    async update(data: Record<string, unknown>) {
+      if (fakeState.throwOnPaths.has(path) || (path.startsWith("rateLimits/") && fakeState.throwOnPaths.has("rateLimits/*"))) {
+        throw new Error("Simulated Firestore write error");
+      }
+      const prev = fakeState.docs.get(path);
+      if (prev === undefined) throw new Error(`NOT_FOUND: ${path}`);
+      fakeState.docs.set(path, applyMerge(prev, data));
+    },
     async delete() {
       fakeState.docs.delete(path);
     },
@@ -86,14 +95,16 @@ vi.mock("@/lib/firebase-admin", () => {
 
   const collectionRef = (name: string) => ({
     doc: (id?: string) => docRef(`${name}/${id ?? `auto-${++seq}`}`),
-    where(field: string, _op: string, value: unknown) {
+    where(field: string, op: string, value: unknown) {
       const prefix = `${name}/`;
+      const matches = (d: Record<string, unknown>) =>
+        op === "in" && Array.isArray(value) ? value.includes(d[field]) : d[field] === value;
       return {
         limit(n: number) {
           return {
             async get() {
               const matched = Array.from(fakeState.docs.entries())
-                .filter(([k, d]) => k.startsWith(prefix) && d[field] === value)
+                .filter(([k, d]) => k.startsWith(prefix) && matches(d))
                 .slice(0, n)
                 .map(([k, d]) => ({ id: k.slice(prefix.length), exists: true, data: () => ({ ...d }) }));
               return { empty: matched.length === 0, docs: matched };
@@ -102,7 +113,7 @@ vi.mock("@/lib/firebase-admin", () => {
         },
         async get() {
           const matched = Array.from(fakeState.docs.entries())
-            .filter(([k, d]) => k.startsWith(prefix) && d[field] === value)
+            .filter(([k, d]) => k.startsWith(prefix) && matches(d))
             .map(([k, d]) => ({ id: k.slice(prefix.length), exists: true, data: () => ({ ...d }) }));
           return { empty: matched.length === 0, docs: matched };
         },
@@ -111,8 +122,24 @@ vi.mock("@/lib/firebase-admin", () => {
     orderBy() {
       return this;
     },
+    limit(n: number) {
+      const prefix = `${name}/`;
+      return {
+        async get() {
+          const matched = Array.from(fakeState.docs.entries())
+            .filter(([k]) => k.startsWith(prefix))
+            .slice(0, n)
+            .map(([k, d]) => ({ id: k.slice(prefix.length), exists: true, data: () => ({ ...d }) }));
+          return { empty: matched.length === 0, docs: matched };
+        },
+      };
+    },
     async get() {
-      return { docs: [] };
+      const prefix = `${name}/`;
+      const matched = Array.from(fakeState.docs.entries())
+        .filter(([k]) => k.startsWith(prefix))
+        .map(([k, d]) => ({ id: k.slice(prefix.length), exists: true, data: () => ({ ...d }) }));
+      return { empty: matched.length === 0, docs: matched };
     },
   });
 
@@ -133,20 +160,27 @@ vi.mock("@/lib/firebase-admin", () => {
         });
         await prev;
         try {
-          const pending: Array<{ path: string; data: Record<string, unknown>; merge?: boolean }> = [];
+          const pending: Array<{ mode?: "set" | "delete"; path: string; data?: Record<string, unknown>; merge?: boolean }> = [];
           const tx = {
             get: (ref: { get: () => Promise<unknown> }) => ref.get(),
             set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
-              pending.push({ path: ref.path, data, merge: opts?.merge });
+              pending.push({ mode: "set", path: ref.path, data, merge: opts?.merge });
             },
             update: (ref: { path: string }, data: Record<string, unknown>) => {
-              pending.push({ path: ref.path, data, merge: true });
+              pending.push({ mode: "set", path: ref.path, data, merge: true });
+            },
+            delete: (ref: { path: string }) => {
+              pending.push({ mode: "delete", path: ref.path });
             },
           };
           const result = await fn(tx);
           for (const op of pending) {
-            const prevDoc = op.merge ? (fakeState.docs.get(op.path) ?? {}) : {};
-            fakeState.docs.set(op.path, applyMerge(prevDoc, op.data));
+            if (op.mode === "delete") {
+              fakeState.docs.delete(op.path);
+            } else {
+              const prevDoc = op.merge ? (fakeState.docs.get(op.path) ?? {}) : {};
+              fakeState.docs.set(op.path, applyMerge(prevDoc, op.data!));
+            }
           }
           return result;
         } finally {
@@ -180,8 +214,15 @@ import { GET as publicSettingsGet } from "@/app/api/settings/route";
 import { GET as adminSettingsGet, PATCH as adminSettingsPatch } from "@/app/api/admin/settings/route";
 import { DELETE as adminProductDelete } from "@/app/api/admin/products/[id]/route";
 import { DELETE as adminCategoryDelete } from "@/app/api/admin/categories/[id]/route";
-import { DELETE as adminOrderDelete } from "@/app/api/admin/orders/[id]/route";
+import { GET as adminOrdersGet } from "@/app/api/admin/orders/route";
+import { DELETE as adminOrderDelete, PATCH as adminOrderPatch } from "@/app/api/admin/orders/[id]/route";
 import { POST as orderPost } from "@/app/api/orders/route";
+import { resolveFulfillmentCopy } from "@/lib/store-fulfillment";
+import {
+  readStoredOrderAttempt,
+  resetNotFoundOrderAttempt,
+  writeStoredOrderAttempt,
+} from "@/lib/store-client-state";
 import { requireAdmin } from "@/lib/auth";
 import { optionalCustomer, requireCustomer } from "@/lib/customer-account";
 import { ApiError } from "@/lib/errors";
@@ -203,6 +244,7 @@ import {
   BACKUP_EXCLUDED_COLLECTIONS,
   computeAgeRecipientFingerprint,
   isPathInsideRepo,
+  REPO_ROOT,
   serializeFirestoreValue,
 } from "../../scripts/backup-export.mjs";
 import {
@@ -661,8 +703,8 @@ describe("P0 WhatsApp & backup script configuration", () => {
     expect(BACKUP_COLLECTIONS).toContain("users");
     expect(BACKUP_EXCLUDED_COLLECTIONS).toEqual(["rateLimits", "orderRateLimits"]);
     expect(serializeFirestoreValue({ a: 1, b: [2, "x"] })).toEqual({ a: 1, b: [2, "x"] });
-    expect(isPathInsideRepo("/Users/l/Projects/chocolana-app/backups")).toBe(true);
-    expect(isPathInsideRepo("/tmp/outside-backup-dir")).toBe(false);
+    expect(isPathInsideRepo(join(REPO_ROOT, "backups"))).toBe(true);
+    expect(isPathInsideRepo(resolve(REPO_ROOT, "..", "outside-backup-dir"))).toBe(false);
     expect(computeAgeRecipientFingerprint("age1testrecipient")).toMatch(/^[a-f0-9]{64}$/);
 
     const goodPairing = verifyBackupOrderIdempotencyPairing({
@@ -703,6 +745,17 @@ describe("P0 WhatsApp & backup script configuration", () => {
       }),
     );
     expect(bannerOffHtml).not.toContain("المتجر في مرحلة التجهيز");
+
+    const bannerErrorHtml = renderToStaticMarkup(
+      createElement(SiteHeader, {
+        lang: "ar",
+        currentRoute: "storefront",
+        settingsStatus: "error",
+        settings: null,
+        onToggleLanguage: () => {},
+      }),
+    );
+    expect(bannerErrorHtml).toContain("المتجر في مرحلة التجهيز");
 
     const footerHtml = renderToStaticMarkup(
       createElement(SiteFooter, { lang: "en", currentRoute: "storefront" }),
@@ -776,36 +829,113 @@ describe("P0 WhatsApp & backup script configuration", () => {
       { params: Promise.resolve({ id: "test-order" }) },
     );
     expect(testDel.status).toBe(200);
-    expect(fakeState.docs.has("orders/test-order")).toBe(false);
-    expect(fakeState.docs.has("idempotencyKeys/req-test")).toBe(false);
+    expect(fakeState.docs.has("orders/test-order")).toBe(true);
+    expect(fakeState.docs.get("orders/test-order")?.archived).toBe(true);
+    expect(fakeState.docs.get("orders/test-order")?.status).toBe("cancelled");
+    expect(fakeState.docs.get("idempotencyKeys/req-test")?.orderId).toBe("test-order");
+    expect(fakeState.docs.get("idempotencyKeys/req-test")?.deletedTestOrder).toBeUndefined();
 
-    // Server-authoritative test tagging + anti-spoofing (#591):
-    // 1) With demoMode ON, order placed on ordinary product is automatically server-tagged `test`
+    // Server-authoritative test tagging + Dots #600 invariants:
+    // 1) With demoMode ON, order on ordinary product is tagged `test`; archiving test order restores stock & preserves idempotency replay (#604)
     fakeState.docs.set("settings/store", { orderingOpen: true, pickupEnabled: true, demoMode: true });
     fakeState.docs.set("categories/cat-live", { active: true, slug: "live-cat", nameAr: "قسم", nameEn: "Cat" });
     fakeState.docs.set("products/prod-live", { sku: "L1", slug: "live-item", categoryId: "cat-live", active: true, stock: 5, pricePiasters: 5000, nameAr: "شوكولاتة", nameEn: "Chocolate", tags: [] });
+    const demoOrderReq = {
+      clientRequestId: "11111111-1111-4111-8111-111111111191",
+      receiptToken: "22222222-2222-4222-8222-222222222191",
+      expectedTotalPiasters: 5000,
+      items: [{ productId: "prod-live", qty: 1 }],
+      fulfillment: "pickup",
+      paymentMethod: "cod",
+      customer: { name: "Smoke QA", phone: "01012345678" },
+    };
     const demoOrderRes = await orderPost(
       new Request("http://localhost/api/orders", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          clientRequestId: "11111111-1111-4111-8111-111111111191",
-          receiptToken: "22222222-2222-4222-8222-222222222191",
-          expectedTotalPiasters: 5000,
-          items: [{ productId: "prod-live", qty: 1 }],
-          fulfillment: "pickup",
-          paymentMethod: "cod",
-          customer: { name: "Smoke QA", phone: "01012345678" },
-        }),
+        body: JSON.stringify(demoOrderReq),
       }),
     );
     expect(demoOrderRes.status).toBe(201);
-    const demoOrderJson = (await demoOrderRes.json()) as { orderId: string };
+    const demoOrderJson = (await demoOrderRes.json()) as { orderId: string; isTest?: boolean };
+    expect(demoOrderJson.isTest).toBe(true);
+    expect(fakeState.docs.get("products/prod-live")?.stock).toBe(4);
     expect(fakeState.docs.get(`orders/${demoOrderJson.orderId}`)?.isTest).toBe(true);
-    expect(fakeState.docs.get(`orders/${demoOrderJson.orderId}`)?.tags).toContain("test");
 
-    // 2) With demoMode OFF, client cannot spoof `isTest: true` or `tags: ["test"]`
+    // Archiving pending test order restores stock (4 -> 5), hides it from admin list, and preserves idempotent replay (#604)
+    const delPendingTest = await adminOrderDelete(
+      new Request(`http://localhost/api/admin/orders/${demoOrderJson.orderId}`, {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: demoOrderJson.orderId }) },
+    );
+    expect(delPendingTest.status).toBe(200);
+    expect(fakeState.docs.get("products/prod-live")?.stock).toBe(5);
+    expect(fakeState.docs.get(`orders/${demoOrderJson.orderId}`)?.archived).toBe(true);
+    expect(fakeState.docs.get(`orders/${demoOrderJson.orderId}`)?.status).toBe("cancelled");
+    expect(fakeState.docs.get(`orders/${demoOrderJson.orderId}`)?.stockRestored).toBe(true);
+
+    const adminListAfterArchive = await adminOrdersGet(
+      new Request("http://localhost/api/admin/orders", {
+        headers: { authorization: "Bearer admin-token" },
+      }),
+    );
+    expect(adminListAfterArchive.status).toBe(200);
+    const adminListJson = (await adminListAfterArchive.json()) as { orders: Array<{ id: string }> };
+    expect(adminListJson.orders.some((o) => o.id === demoOrderJson.orderId)).toBe(false);
+
+    const replayAfterArchive = await orderPost(
+      new Request("http://localhost/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(demoOrderReq),
+      }),
+    );
+    expect(replayAfterArchive.status).toBe(200);
+    const replayJson = (await replayAfterArchive.json()) as { orderId: string; status?: string; isTest?: boolean };
+    expect(replayJson.orderId).toBe(demoOrderJson.orderId);
+    expect(replayJson.status).toBe("cancelled");
+    expect(replayJson.isTest).toBe(true);
+    expect(fakeState.docs.get("products/prod-live")?.stock).toBe(5);
+
+    const receiptTestRes = await receiptPost(
+      new Request("http://localhost/api/orders/receipt", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientRequestId: demoOrderReq.clientRequestId,
+          receiptToken: demoOrderReq.receiptToken,
+        }),
+      }),
+    );
+    expect(receiptTestRes.status).toBe(200);
+    expect(((await receiptTestRes.json()) as { isTest?: boolean }).isTest).toBe(true);
+
+    // 2) With demoMode OFF, client cannot spoof `isTest` AND mixed real+demo carts are rejected (#600 / #604)
     fakeState.docs.set("settings/store", { orderingOpen: true, pickupEnabled: true, demoMode: false });
+    fakeState.docs.set("products/demo-prod-sample", { sku: "D1", slug: "demo-sample", categoryId: "cat-live", active: true, stock: 5, pricePiasters: 1000, nameAr: "تجريبي", nameEn: "Demo", tags: ["demo"] });
+    const mixedCartRes = await orderPost(
+      new Request("http://localhost/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientRequestId: "11111111-1111-4111-8111-111111111193",
+          receiptToken: "22222222-2222-4222-8222-222222222193",
+          expectedTotalPiasters: 6000,
+          items: [
+            { productId: "prod-live", qty: 1 },
+            { productId: "demo-prod-sample", qty: 1 },
+          ],
+          fulfillment: "pickup",
+          paymentMethod: "cod",
+          customer: { name: "Mixed", phone: "01012345677" },
+        }),
+      }),
+    );
+    expect(mixedCartRes.status).toBe(409);
+    expect(fakeState.docs.get("products/prod-live")?.stock).toBe(5);
+
     const liveSpoofRes = await orderPost(
       new Request("http://localhost/api/orders", {
         method: "POST",
@@ -824,9 +954,31 @@ describe("P0 WhatsApp & backup script configuration", () => {
       }),
     );
     expect(liveSpoofRes.status).toBe(201);
-    const liveSpoofJson = (await liveSpoofRes.json()) as { orderId: string };
+    const liveSpoofJson = (await liveSpoofRes.json()) as { orderId: string; isTest?: boolean };
+    expect(liveSpoofJson.isTest).toBeUndefined();
     expect(fakeState.docs.get(`orders/${liveSpoofJson.orderId}`)?.isTest).toBeUndefined();
     expect(fakeState.docs.get(`orders/${liveSpoofJson.orderId}`)?.tags).toBeUndefined();
+
+    // Deleting a product referenced by ANY order soft-deactivates it instead of hard-deleting (#604)
+    const activeProdDel = await adminProductDelete(
+      new Request("http://localhost/api/admin/products/prod-live", {
+        method: "DELETE",
+        headers: { authorization: "Bearer admin-token" },
+      }),
+      { params: Promise.resolve({ id: "prod-live" }) },
+    );
+    expect(activeProdDel.status).toBe(200);
+    const activeProdDelJson = (await activeProdDel.json()) as {
+      deleted: boolean;
+      deactivated?: boolean;
+      product?: { active?: boolean };
+    };
+    expect(activeProdDelJson.deleted).toBe(false);
+    expect(activeProdDelJson.deactivated).toBe(true);
+    expect(activeProdDelJson.product?.active).toBe(false);
+    expect(fakeState.docs.has("products/prod-live")).toBe(true);
+    expect(fakeState.docs.get("products/prod-live")?.active).toBe(false);
+
     const blockedSpoofDel = await adminOrderDelete(
       new Request(`http://localhost/api/admin/orders/${liveSpoofJson.orderId}`, {
         method: "DELETE",
@@ -835,5 +987,121 @@ describe("P0 WhatsApp & backup script configuration", () => {
       { params: Promise.resolve({ id: liveSpoofJson.orderId }) },
     );
     expect(blockedSpoofDel.status).toBe(409);
+
+    // Cancelling or archiving an order whose referenced product was removed earlier succeeds without 500 (#608 / #609)
+    fakeState.docs.set("orders/legacy-missing-prod", {
+      orderNumber: "CH-LEGACY-MISSING",
+      status: "pending",
+      stockRestored: false,
+      items: [{ productId: "deleted-prod-404", qty: 2, unitPricePiasters: 1000, lineTotalPiasters: 2000 }],
+      isTest: false,
+      tags: [],
+    });
+    const cancelMissingProd = await adminOrderPatch(
+      new Request("http://localhost/api/admin/orders/legacy-missing-prod", {
+        method: "PATCH",
+        headers: { authorization: "Bearer admin-token", "content-type": "application/json" },
+        body: JSON.stringify({ status: "cancelled" }),
+      }),
+      { params: Promise.resolve({ id: "legacy-missing-prod" }) },
+    );
+    expect(cancelMissingProd.status).toBe(200);
+    expect(fakeState.docs.get("orders/legacy-missing-prod")?.status).toBe("cancelled");
+    expect(fakeState.docs.get("orders/legacy-missing-prod")?.stockRestored).toBe(true);
+
+    // 3) While demoMode ON, resolveFulfillmentCopy hides active delivery/pickup/COD claims (#606 / #607)
+    const demoFulfillmentAr = resolveFulfillmentCopy("ar", "ready", {
+      orderingOpen: true,
+      pickupEnabled: true,
+      deliveryFeePiasters: 1500,
+      demoMode: true,
+    });
+    expect(demoFulfillmentAr.faqFulfillmentAnswer).toBe(
+      "خيارات التوصيل والاستلام والدفع هتظهر هنا بعد انتهاء تجهيز المتجر وإضافة بيانات العميل.",
+    );
+    expect(demoFulfillmentAr.footerBadge).not.toContain("استلام");
+    expect(demoFulfillmentAr.footerBadge).not.toContain("توصيل");
+
+    const demoFulfillmentEn = resolveFulfillmentCopy("en", "ready", {
+      orderingOpen: true,
+      pickupEnabled: true,
+      deliveryFeePiasters: 1500,
+      demoMode: true,
+    });
+    expect(demoFulfillmentEn.faqFulfillmentAnswer).toBe(
+      "Delivery, pickup, and payment options will appear here once store setup is complete and the client's details are added.",
+    );
+    expect(demoFulfillmentEn.footerBadge.toLowerCase()).not.toContain("delivery");
+    expect(demoFulfillmentEn.footerBadge.toLowerCase()).not.toContain("pickup");
+
+    const liveFulfillmentEn = resolveFulfillmentCopy("en", "ready", {
+      orderingOpen: true,
+      pickupEnabled: true,
+      deliveryFeePiasters: 1500,
+      demoMode: false,
+    });
+    expect(liveFulfillmentEn.footerBadge).toBe(
+      "Delivery in Mallawi • Store pickup • Cash on delivery",
+    );
+
+    // 4) Isolated 404 attempt reset preserves a committed guest attempt when UID attempt 404s with accounts OFF (#614/#615/#616)
+    const store = new Map<string, string>();
+    const prevSessionStorage = (globalThis as { sessionStorage?: Storage }).sessionStorage;
+    Object.defineProperty(globalThis, "sessionStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); },
+        clear: () => { store.clear(); },
+      },
+    });
+    try {
+      const guestCommitted = {
+        id: demoOrderReq.clientRequestId,
+        receiptToken: demoOrderReq.receiptToken,
+        fingerprint: "fp-guest-committed",
+        ownerNamespace: "guest",
+      };
+      const uidOrphaned = {
+        id: "11111111-1111-4111-8111-111111111999",
+        receiptToken: "22222222-2222-4222-8222-222222222999",
+        fingerprint: "fp-uid-404",
+        ownerNamespace: "uid:user-123",
+      };
+      writeStoredOrderAttempt(guestCommitted, "guest");
+      writeStoredOrderAttempt(uidOrphaned, "uid:user-123");
+
+      // Inspecting uid:user-123 -> 404
+      const orphanCheck = await receiptPost(
+        new Request("http://localhost/api/orders/receipt", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ clientRequestId: uidOrphaned.id, receiptToken: uidOrphaned.receiptToken }),
+        }),
+      );
+      expect(orphanCheck.status).toBe(404);
+
+      // Resetting only the inspected uid:user-123 attempt clears uid:user-123 and preserves guestCommitted for verification
+      const nextAttempt = resetNotFoundOrderAttempt("uid:user-123", { customerAccountsEnabled: false });
+      expect(readStoredOrderAttempt("uid:user-123")).toBeNull();
+      expect(nextAttempt?.id).toBe(guestCommitted.id);
+      expect(readStoredOrderAttempt("guest")?.id).toBe(guestCommitted.id);
+
+      const guestCheck = await receiptPost(
+        new Request("http://localhost/api/orders/receipt", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ clientRequestId: nextAttempt!.id, receiptToken: nextAttempt!.receiptToken }),
+        }),
+      );
+      expect(guestCheck.status).toBe(200);
+    } finally {
+      if (prevSessionStorage === undefined) {
+        delete (globalThis as { sessionStorage?: Storage }).sessionStorage;
+      } else {
+        Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: prevSessionStorage });
+      }
+    }
   });
 });

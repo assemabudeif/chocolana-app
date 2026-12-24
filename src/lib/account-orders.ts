@@ -99,7 +99,7 @@ export async function listAccountOrders(
     .limit(limit + 1);
   if (cursor) query = query.startAfter(Timestamp.fromMillis(cursor.createdAtMillis), cursor.id);
   const snap = await query.get();
-  const docs: QueryDocumentSnapshot[] = snap.docs;
+  const docs: QueryDocumentSnapshot[] = snap.docs.filter((d) => d.data()?.archived !== true);
   const page = docs.slice(0, limit);
   const last = page[page.length - 1];
   const nextCursor =
