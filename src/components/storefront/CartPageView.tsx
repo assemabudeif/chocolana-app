@@ -12,11 +12,11 @@ import {
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
-import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
   applyLocalizedDocumentTitle,
   CART_STORAGE_KEY,
+  cleanStorefrontText,
   formatLocalizedDocumentTitle,
   formatMoney,
   getMaxAddableQty,
@@ -29,7 +29,12 @@ import {
   type CartMap,
   type Lang,
 } from "@/lib/store-client-state";
-import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import { isDemoProduct } from "@/lib/site-seo";
+import {
+  resolveCatalogInquiryState,
+  type FulfillmentCopyStatus,
+  type StoreFulfillmentSettings,
+} from "@/lib/store-fulfillment";
 import type { Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
 
@@ -262,24 +267,33 @@ export default function CartPageView() {
 
           {!loading && !error && lines.length > 0 && (
             <div className={styles.listStack}>
-              {lines.map((line) => (
+              {lines.map((line) => {
+                const rawName = line.product ? (lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr) : line.id;
+                const cleanName = cleanStorefrontText(rawName) || rawName;
+                const lineInquiry = resolveCatalogInquiryState({
+                  lang,
+                  status: settingsStatus,
+                  settings,
+                  productName: cleanName,
+                  isDemoItem: line.product ? isDemoProduct(line.product) : false,
+                });
+                return (
                 <article key={line.id} className={styles.rowCard}>
                   <div className={styles.cartItemLead}>
                     {line.product && (
                       <CartItemThumbnail
                         src={line.product.imageUrl || line.product.imageUrls?.[0]}
-                        alt={lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr}
+                        alt={cleanName}
                       />
                     )}
                     <div style={{ minWidth: 0 }}>
                       {line.product ? (
                         <>
                           <Link href={`/product/${encodeURIComponent(line.id)}`}>
-                            <strong>{lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr}</strong>
+                            <strong>{cleanName}</strong>
                           </Link>
                           <div className={styles.cartMetaRow}>
-                            <span>{formatMoney(lang, line.product.pricePiasters * line.qty)}</span>
-                            {isDemoProduct(line.product) && <span className={styles.demoPill}>{t.demo}</span>}
+                            <span>{lineInquiry.isInquiryOnly ? lineInquiry.priceNote : formatMoney(lang, line.product.pricePiasters * line.qty)}</span>
                           </div>
                           {line.qty > line.product.stock && <p className={styles.alert}>{t.stockWarning}</p>}
                         </>
@@ -290,7 +304,7 @@ export default function CartPageView() {
                   </div>
 
                   <div className={styles.actions}>
-                    {line.product && (
+                    {line.product && !lineInquiry.isInquiryOnly && (
                       <div className={styles.qtyControls}>
                         <button type="button" onClick={() => updateQty(line.id, -1)} aria-label={t.minus}>
                           −
@@ -306,22 +320,39 @@ export default function CartPageView() {
                         </button>
                       </div>
                     )}
+                    {line.product && lineInquiry.isInquiryOnly && lineInquiry.whatsappUrl && (
+                      <a
+                        href={lineInquiry.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.primaryBtn}
+                      >
+                        {lineInquiry.buttonLabel}
+                      </a>
+                    )}
                     <button type="button" className={styles.secondaryBtn} onClick={() => removeItem(line.id)}>
                       {t.remove}
                     </button>
                   </div>
                 </article>
-              ))}
+                );
+              })}
 
               <div className={styles.rowCard}>
-                <strong>
-                  {t.subtotal}: {formatMoney(lang, subtotal)}
-                </strong>
+                {lines.some((line) => line.product && resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "", isDemoItem: isDemoProduct(line.product) }).isInquiryOnly) || !orderingAvailable ? (
+                  <p className={styles.notice} style={{ margin: 0 }}>
+                    {resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "" }).priceNote}
+                  </p>
+                ) : (
+                  <strong>
+                    {t.subtotal}: {formatMoney(lang, subtotal)}
+                  </strong>
+                )}
                 {!orderingAvailable ? (
                   <p className={styles.notice}>{t.closedNotice}</p>
                 ) : hasInvalidLine ? (
                   <p className={styles.alert}>{t.stockWarning}</p>
-                ) : (
+                ) : lines.some((line) => line.product && resolveCatalogInquiryState({ lang, status: settingsStatus, settings, productName: "", isDemoItem: isDemoProduct(line.product) }).isInquiryOnly) ? null : (
                   <Link href="/checkout" className={styles.primaryBtn}>
                     {t.checkout}
                   </Link>

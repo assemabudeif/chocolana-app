@@ -125,27 +125,27 @@ export function resolveFulfillmentCopy(
   if (settings.demoMode === true) {
     return lang === "ar"
       ? {
-          heroText: `${storeDescAr} المتجر حاليًا في مرحلة التجهيز والمعاينة التجريبية.`,
+          heroText: `اختار اللي بتحبه من شيكولانا في ${areaAr} — شوكولاتة وسناكس وحلوى وقهوة وهدايا.`,
           perks: [
             { key: "city", label: `شيكولانا — ${cityAr}`, icon: "⌖" },
             { key: "craft", label: "شوكولاتة وهدايا", icon: "◆" },
-            { key: "setup", label: "عرض تجريبي قبل الإطلاق", icon: "◈" },
+            { key: "selection", label: "تشكيلة مختارة بعناية", icon: "◈" },
           ],
-          footerSummary: `${storeDescAr} المتجر حاليًا في مرحلة التجهيز والمعاينة.`,
-          footerBadge: "وضع التجهيز — عرض تجريبي",
-          footerFulfillmentLinkLabel: "حالة التجهيز",
+          footerSummary: storeDescAr,
+          footerBadge: `شيكولانا — ${cityAr}`,
+          footerFulfillmentLinkLabel: "معلومات الطلب",
           faqFulfillmentAnswer: "خيارات التوصيل والاستلام والدفع هتظهر هنا بعد انتهاء تجهيز المتجر وإضافة بيانات العميل.",
         }
       : {
-          heroText: `${storeDescEn} Store setup and demo preview are currently in progress.`,
+          heroText: `Explore Chocolana in ${areaEn} — chocolate, snacks, sweets, coffee, and gifts.`,
           perks: [
             { key: "city", label: `Chocolana — ${cityEn}`, icon: "⌖" },
             { key: "craft", label: "Chocolates & gifts", icon: "◆" },
-            { key: "setup", label: "Pre-launch demo preview", icon: "◈" },
+            { key: "selection", label: "Carefully curated selection", icon: "◈" },
           ],
-          footerSummary: `${storeDescEn} Store setup and demo preview are in progress.`,
-          footerBadge: "Setup mode — demo preview",
-          footerFulfillmentLinkLabel: "Setup status",
+          footerSummary: storeDescEn,
+          footerBadge: `Chocolana — ${cityEn}`,
+          footerFulfillmentLinkLabel: "Order info",
           faqFulfillmentAnswer: "Delivery, pickup, and payment options will appear here once store setup is complete and the client's details are added.",
         };
   }
@@ -308,4 +308,67 @@ export function resolveFaqFulfillmentAnswer(
   settings?: StoreFulfillmentSettings | null,
 ): string {
   return resolveFulfillmentCopy(lang, status, settings).faqFulfillmentAnswer;
+}
+
+export interface CatalogInquiryState {
+  isInquiryOnly: boolean;
+  hidePrice: boolean;
+  priceNote: string;
+  buttonLabel: string;
+  whatsappUrl: string | null;
+}
+
+/**
+ * Resolves exact Muse/CTO inquiry copy and WhatsApp link (#731/#733/#735).
+ * Returns live purchase mode only when settings are ready, orderingOpen is true,
+ * and the product is not an unconfirmed demo item while demoMode is enabled.
+ */
+export function resolveCatalogInquiryState(
+  options: {
+    lang: "ar" | "en";
+    status: FulfillmentCopyStatus;
+    settings?: StoreFulfillmentSettings | null;
+    productName: string;
+    isDemoItem?: boolean;
+  },
+): CatalogInquiryState {
+  const { lang, status, settings, productName, isDemoItem = false } = options;
+  const priceNote =
+    lang === "ar" ? "السعر والتوفر عند الاستفسار" : "Price and availability on request";
+  const buttonLabel =
+    lang === "ar" ? "اسأل عن التوفر عبر واتساب" : "Ask about availability on WhatsApp";
+
+  const isLiveOrderable =
+    status === "ready" &&
+    Boolean(settings?.orderingOpen) &&
+    !(settings?.demoMode !== false && isDemoItem);
+
+  if (isLiveOrderable) {
+    return {
+      isInquiryOnly: false,
+      hidePrice: false,
+      priceNote,
+      buttonLabel,
+      whatsappUrl: null,
+    };
+  }
+
+  const rawPhone = typeof settings?.whatsappPhone === "string" ? settings.whatsappPhone.trim() : "";
+  const cleanName = productName.trim();
+  const message =
+    lang === "ar"
+      ? `أهلًا شيكولانا، حابب أستفسر عن توفر وسعر «${cleanName}». هل هو متاح حاليًا؟`
+      : `Hi Chocolana, I'd like to ask about the availability and current price of “${cleanName}”. Is it currently available?`;
+
+  const whatsappUrl = rawPhone
+    ? `https://wa.me/${encodeURIComponent(rawPhone)}?text=${encodeURIComponent(message)}`
+    : null;
+
+  return {
+    isInquiryOnly: true,
+    hidePrice: true,
+    priceNote,
+    buttonLabel,
+    whatsappUrl,
+  };
 }

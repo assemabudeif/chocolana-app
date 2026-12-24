@@ -6,7 +6,6 @@ import { formatCountForLang } from "@/lib/format";
 import type { FeatureFlags } from "@/lib/feature-flags-shared";
 import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
 import {
-  resolveFulfillmentCopy,
   type FulfillmentCopyStatus,
   type StoreFulfillmentSettings,
 } from "@/lib/store-fulfillment";
@@ -39,13 +38,13 @@ const headerCopy = {
   ar: {
     brand: "شيكولانا",
     tagline: "قصر السعادة",
-    topLocation: "شيكولانا — قصر السعادة • ملوي",
-    facebookLabel: "فيسبوك",
     mainNavLabel: "التنقل الرئيسي",
     mobileNavLabel: "القائمة",
     openMenu: "فتح القائمة",
     closeMenu: "إغلاق القائمة",
     home: "الرئيسية",
+    categories: "الأقسام",
+    products: "المنتجات",
     shop: "المتجر",
     favorites: "المفضلة",
     orders: "طلباتي",
@@ -57,18 +56,17 @@ const headerCopy = {
     cart: "السلة",
     languageBtn: "English",
     officialPage: "صفحة شيكولانا على فيسبوك",
-    demoBanner: "المتجر في مرحلة التجهيز — المنتجات والأسعار للعرض التجريبي فقط وليست طلبات بيع حقيقية.",
   },
   en: {
     brand: "Chocolana",
     tagline: "Palace of Happiness",
-    topLocation: "Chocolana — Palace of Happiness • Mallawi",
-    facebookLabel: "Facebook",
     mainNavLabel: "Main navigation",
     mobileNavLabel: "Menu",
     openMenu: "Open navigation menu",
     closeMenu: "Close navigation menu",
     home: "Home",
+    categories: "Categories",
+    products: "Products",
     shop: "Shop",
     favorites: "Favorites",
     orders: "My orders",
@@ -80,7 +78,6 @@ const headerCopy = {
     cart: "Cart",
     languageBtn: "العربية",
     officialPage: "Chocolana on Facebook",
-    demoBanner: "Store in setup mode — items and prices are for demo display only, not live sales.",
   },
 } as const;
 
@@ -116,8 +113,6 @@ export default function SiteHeader({
   lang,
   currentRoute,
   cartCount = 0,
-  settingsStatus = "loading",
-  settings = null,
   flags,
   onOpenCart,
   onToggleLanguage,
@@ -126,8 +121,6 @@ export default function SiteHeader({
   const showAccounts = flags ? flags.customerAccounts : true;
   const showOrders = flags ? flags.customerAccounts || flags.orderTracking : true;
   const t = headerCopy[lang];
-  const fulfillment = resolveFulfillmentCopy(lang, settingsStatus, settings);
-  const showDemoBanner = settings?.demoMode !== false;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -140,31 +133,6 @@ export default function SiteHeader({
 
   return (
     <div className={styles.stickyShell}>
-      <div className={styles.topStrip}>
-        <div className={`${styles.container} ${styles.topStripInner}`}>
-          <span className={styles.topLocation}>{t.topLocation}</span>
-          <div className={styles.topMeta}>
-            <span className={styles.topPill}>{fulfillment.footerBadge}</span>
-            <a
-              href={CHOCOLANA_OFFICIAL_FACEBOOK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.topLink}
-            >
-              {t.facebookLabel} ↗
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {showDemoBanner && (
-        <div className={styles.demoBanner} role="note">
-          <div className={styles.container}>
-            <span>{t.demoBanner}</span>
-          </div>
-        </div>
-      )}
-
       <header className={styles.header}>
         <div className={`${styles.container} ${styles.navRow}`}>
           <Link href="/" className={styles.brand} onClick={() => setMenuOpen(false)}>
@@ -182,6 +150,8 @@ export default function SiteHeader({
             <Link href="/" aria-current={currentRoute === "storefront" ? "page" : undefined}>
               {t.home}
             </Link>
+            <Link href="/#categories">{t.categories}</Link>
+            <Link href="/#catalog">{t.products}</Link>
             <Link href="/shop" aria-current={currentRoute === "shop" || currentRoute === "category" ? "page" : undefined}>
               {t.shop}
             </Link>
@@ -224,19 +194,20 @@ export default function SiteHeader({
               <button
                 type="button"
                 className={styles.cartBtn}
+                aria-label={`${t.cart} (${formatCountForLang(cartCount, lang)})`}
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenCart();
                 }}
               >
                 <BagIcon />
-                <span>{t.cart}</span>
+                <span className={styles.cartLabel}>{t.cart}</span>
                 <span className={styles.count}>{formatCountForLang(cartCount, lang)}</span>
               </button>
             ) : (
-              <Link href="/cart" className={styles.cartBtn}>
+              <Link href="/cart" className={styles.cartBtn} aria-label={`${t.cart} (${formatCountForLang(cartCount, lang)})`}>
                 <BagIcon />
-                <span>{t.cart}</span>
+                <span className={styles.cartLabel}>{t.cart}</span>
                 <span className={styles.count}>{formatCountForLang(cartCount, lang)}</span>
               </Link>
             )}
@@ -263,6 +234,12 @@ export default function SiteHeader({
                 onClick={() => setMenuOpen(false)}
               >
                 {t.home}
+              </Link>
+              <Link href="/#categories" onClick={() => setMenuOpen(false)}>
+                {t.categories}
+              </Link>
+              <Link href="/#catalog" onClick={() => setMenuOpen(false)}>
+                {t.products}
               </Link>
               <Link
                 href="/shop"

@@ -289,6 +289,17 @@ export function formatMoney(lang: Lang, piasters: number): string {
   return `${formatted} ${lang === "ar" ? "ج.م" : "EGP"}`;
 }
 
+/** Strips visible parenthetical or trailing demo labels from rendered copy without mutating database records. */
+export function cleanStorefrontText(value: string | null | undefined): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/\s*\((?:تجريبي|demo)\)/gi, "")
+    .replace(/\s*[—–-]\s*(?:منتج|عنصر)?\s*(?:لل)?عرض(?:\s*ال)?تجريبي[^.]*\.?/gi, "")
+    .replace(/^(?:منتج|سناك|عنصر)\s*(?:لل)?عرض\s*تجريبي[^.]*\.?$/gi, "")
+    .replace(/\s*(?:For demo display only|Sample (?:demo )?product|Product for demo preview)[^.]*\.?/gi, "")
+    .trim();
+}
+
 export function localizeOrderStatus(
   lang: Lang,
   status: string,

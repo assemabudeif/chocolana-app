@@ -18,10 +18,10 @@ import {
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
-import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
   applyLocalizedDocumentTitle,
+  cleanStorefrontText,
   formatLocalizedDocumentTitle,
   formatMoney,
   isMockOnlyProduct,
@@ -32,7 +32,12 @@ import {
   type CartMap,
   type Lang,
 } from "@/lib/store-client-state";
-import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import { isDemoProduct } from "@/lib/site-seo";
+import {
+  resolveCatalogInquiryState,
+  type FulfillmentCopyStatus,
+  type StoreFulfillmentSettings,
+} from "@/lib/store-fulfillment";
 import { useCustomerFavorites } from "@/lib/use-customer-favorites";
 import type { Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
@@ -222,21 +227,28 @@ export default function FavoritesShell() {
                   {fav.favorites.map((entry) => {
                     const product = byId.get(entry.productId) ?? null;
                     const available = Boolean(entry.available && product && product.stock > 0 && !isMockOnlyProduct(product));
-                    const title = product
+                    const rawTitle = product
                       ? lang === "ar"
                         ? product.nameAr
                         : product.nameEn || product.nameAr
                       : entry.productId;
+                    const title = product ? cleanStorefrontText(rawTitle) || rawTitle : entry.productId;
+                    const favInquiry = product
+                      ? resolveCatalogInquiryState({
+                          lang,
+                          status: settingsStatus,
+                          settings,
+                          productName: title,
+                          isDemoItem: isDemoProduct(product),
+                        })
+                      : null;
                     return (
                       <article key={entry.productId} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
-                        <div className={styles.badges}>
-                          {!entry.available || !product ? (
+                        {(!entry.available || !product || product.stock <= 0) && (
+                          <div className={styles.badges}>
                             <span className={styles.soldPill}>{t.unavailable}</span>
-                          ) : product.stock <= 0 ? (
-                            <span className={styles.soldPill}>{t.unavailable}</span>
-                          ) : null}
-                          {product && isDemoProduct(product) && <span className={styles.demoPill}>{t.demo}</span>}
-                        </div>
+                          </div>
+                        )}
                         {product && entry.available ? (
                           <Link href={`/product/${encodeURIComponent(product.id)}`}>
                             <strong>{title}</strong>
@@ -244,9 +256,26 @@ export default function FavoritesShell() {
                         ) : (
                           <strong>{title}</strong>
                         )}
-                        {product && <p className={styles.price}>{formatMoney(lang, product.pricePiasters)}</p>}
+                        {product && favInquiry && (
+                          favInquiry.isInquiryOnly ? (
+                            <p className={styles.desc} style={{ margin: 0 }}>{favInquiry.priceNote}</p>
+                          ) : (
+                            <p className={styles.price}>{formatMoney(lang, product.pricePiasters)}</p>
+                          )
+                        )}
                         <div className={styles.actions}>
-                          {product && available && (
+                          {product && favInquiry?.isInquiryOnly ? (
+                            favInquiry.whatsappUrl && (
+                              <a
+                                href={favInquiry.whatsappUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.primaryBtn}
+                              >
+                                {favInquiry.buttonLabel}
+                              </a>
+                            )
+                          ) : product && available ? (
                             <button
                               type="button"
                               className={styles.primaryBtn}
@@ -255,7 +284,7 @@ export default function FavoritesShell() {
                             >
                               {t.addToCart}
                             </button>
-                          )}
+                          ) : null}
                           <button
                             type="button"
                             className={styles.secondaryBtn}

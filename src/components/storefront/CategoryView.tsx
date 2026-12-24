@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
 import { useToast } from "@/components/shared/ToastProvider";
-import { CatalogDemoNotice } from "@/components/storefront/StoreInfo";
 import {
   getCartLimitToastMessage,
   getFavoriteToastPayload,
@@ -19,10 +18,10 @@ import {
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
-import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
   applyLocalizedDocumentTitle,
+  cleanStorefrontText,
   filterAndSortCatalogProducts,
   formatLocalizedDocumentTitle,
   formatMoney,
@@ -36,7 +35,12 @@ import {
   type CatalogSort,
   type Lang,
 } from "@/lib/store-client-state";
-import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import {
+  resolveCatalogInquiryState,
+  type FulfillmentCopyStatus,
+  type StoreFulfillmentSettings,
+} from "@/lib/store-fulfillment";
+import { isDemoProduct } from "@/lib/site-seo";
 import { useCustomerFavorites } from "@/lib/use-customer-favorites";
 import type { Category, Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
@@ -188,7 +192,6 @@ export default function CategoryView({ id }: { id: string }) {
       sort,
     });
   }, [activeCategory, products, search, sort]);
-  const hasDemo = useMemo(() => items.some(isDemoProduct), [items]);
   const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
 
@@ -294,7 +297,6 @@ export default function CategoryView({ id }: { id: string }) {
               </div>
 
               {fav.error === "limit" && <p className={styles.alert}>{t.limitFav}</p>}
-              {hasDemo && <CatalogDemoNotice lang={lang} />}
 
               {!items.length ? (
                 <p className={styles.empty}>{t.emptyProducts}</p>
@@ -302,40 +304,64 @@ export default function CategoryView({ id }: { id: string }) {
                 <div className={styles.grid} style={{ marginTop: 14 }}>
                   {items.map((p) => {
                     const saved = fav.isFavorite(p.id);
-                    const pName = lang === "ar" ? p.nameAr : p.nameEn || p.nameAr;
-                    const pDesc = (lang === "ar" ? p.descriptionAr || p.descriptionEn : p.descriptionEn || p.descriptionAr)?.trim();
+                    const pName = cleanStorefrontText(lang === "ar" ? p.nameAr : p.nameEn || p.nameAr) || (lang === "ar" ? p.nameAr : p.nameEn || p.nameAr);
+                    const pDesc = cleanStorefrontText((lang === "ar" ? p.descriptionAr || p.descriptionEn : p.descriptionEn || p.descriptionAr)?.trim());
+                    const inquiry = resolveCatalogInquiryState({
+                      lang,
+                      status: settingsStatus,
+                      settings,
+                      productName: pName,
+                      isDemoItem: isDemoProduct(p),
+                    });
                     return (
                       <article key={p.id} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
                         <Link href={`/product/${encodeURIComponent(p.id)}`} className={styles.mediaFrame}>
                           <CategoryProductThumb src={p.imageUrl || p.imageUrls?.[0]} alt={pName} />
                         </Link>
-                        <div className={styles.badges}>
-                          <span className={p.stock > 0 ? styles.pill : styles.soldPill}>
-                            {p.stock > 0 ? t.available : t.soldout}
-                          </span>
-                          {isDemoProduct(p) && <span className={styles.demoPill}>{t.demo}</span>}
-                        </div>
-                        {activeCategoryName && <p className={styles.cardCategory}>{activeCategoryName}</p>}
+                        {p.stock <= 0 && (
+                          <div className={styles.badges}>
+                            <span className={styles.soldPill}>{t.soldout}</span>
+                          </div>
+                        )}
+                        {activeCategoryName && <p className={styles.cardCategory}>{cleanStorefrontText(activeCategoryName) || activeCategoryName}</p>}
                         <Link href={`/product/${encodeURIComponent(p.id)}`}>
                           <strong>{pName}</strong>
                         </Link>
                         {pDesc && <p className={styles.cardDesc}>{pDesc}</p>}
-                        <div className={styles.price} style={{ margin: 0, fontSize: "1.15rem" }}>
-                          {formatMoney(lang, p.pricePiasters)}
-                          {p.compareAtPiasters && p.compareAtPiasters > p.pricePiasters ? (
-                            <del>{formatMoney(lang, p.compareAtPiasters)}</del>
-                          ) : null}
-                        </div>
+                        {inquiry.isInquiryOnly ? (
+                          <p className={styles.desc} style={{ margin: 0 }}>{inquiry.priceNote}</p>
+                        ) : (
+                          <div className={styles.price} style={{ margin: 0, fontSize: "1.15rem" }}>
+                            {formatMoney(lang, p.pricePiasters)}
+                            {p.compareAtPiasters && p.compareAtPiasters > p.pricePiasters ? (
+                              <del>{formatMoney(lang, p.compareAtPiasters)}</del>
+                            ) : null}
+                          </div>
+                        )}
                         <div className={styles.actions}>
-                          <button
-                            type="button"
-                            className={styles.primaryBtn}
-                            style={{ flex: 1 }}
-                            disabled={getMaxAddableQty(cart, p) === 0}
-                            onClick={() => addItem(p)}
-                          >
-                            {t.addToCart}
-                          </button>
+                          {inquiry.isInquiryOnly ? (
+                            inquiry.whatsappUrl && (
+                              <a
+                                href={inquiry.whatsappUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.primaryBtn}
+                                style={{ flex: 1 }}
+                              >
+                                {inquiry.buttonLabel}
+                              </a>
+                            )
+                          ) : (
+                            <button
+                              type="button"
+                              className={styles.primaryBtn}
+                              style={{ flex: 1 }}
+                              disabled={getMaxAddableQty(cart, p) === 0}
+                              onClick={() => addItem(p)}
+                            >
+                              {t.addToCart}
+                            </button>
+                          )}
                           {flags.customerAccounts && (
                             <button
                               type="button"

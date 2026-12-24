@@ -10,6 +10,7 @@ import { CHOCOLANA_OFFICIAL_FACEBOOK_URL, CHOCOLANA_STORE_CONTACT } from "@/lib/
 import { organizationGraph } from "@/lib/site-seo";
 import {
   applyCartDelta,
+  cleanStorefrontText,
   clearStoredOrderAttempt,
   filterAndSortCatalogProducts,
   formatLocalizedDocumentTitle,
@@ -22,7 +23,11 @@ import {
   writeStoredOrderAttempt,
 } from "@/lib/store-client-state";
 import type { Product } from "@/lib/types";
-import { resolveAccountFulfillmentCopy, resolveFulfillmentCopy } from "@/lib/store-fulfillment";
+import {
+  resolveAccountFulfillmentCopy,
+  resolveCatalogInquiryState,
+  resolveFulfillmentCopy,
+} from "@/lib/store-fulfillment";
 
 // Vitest's default esbuild transform uses classic JSX runtime while Next.js uses automatic.
 globalThis.React = React;
@@ -197,7 +202,15 @@ describe("SiteFooter", () => {
     const faqAr = renderToStaticMarkup(createElement(StoreInfo, { lang: "ar", status: "ready", settings: null }));
     const faqEn = renderToStaticMarkup(createElement(StoreInfo, { lang: "en", status: "ready", settings: null }));
     expect(faqAr).toContain(CHOCOLANA_STORE_CONTACT.addressAr);
+    expect(faqAr).toContain(CHOCOLANA_STORE_CONTACT.telHref);
+    expect(faqAr).toContain("ليه شيكولانا؟");
+    expect(faqAr).toContain("التواصل والزيارة");
+    expect(faqAr).not.toContain("تجريبي");
     expect(faqEn).toContain(CHOCOLANA_STORE_CONTACT.addressEn);
+    expect(faqEn).toContain(CHOCOLANA_STORE_CONTACT.telHref);
+    expect(faqEn).toContain("Why Chocolana?");
+    expect(faqEn).toContain("Visit &amp; Contact");
+    expect(faqEn).not.toContain("Demo");
 
     const graph = organizationGraph()["@graph"];
     expect(graph.map((node) => node["@type"])).toEqual(["Organization", "WebSite", "LocalBusiness"]);
@@ -407,5 +420,63 @@ describe("store-client-state helpers", () => {
     expect(formatLocalizedDocumentTitle("shop", "en")).toBe("Shop | Chocolana");
     expect(formatLocalizedDocumentTitle("cart", "en")).toBe("Shopping Cart | Chocolana");
     expect(formatLocalizedDocumentTitle("product", "en", "Dark Truffle")).toBe("Dark Truffle | Chocolana");
+
+    expect(cleanStorefrontText("ديب ميلت اللوتس (تجريبي)")).toBe("ديب ميلت اللوتس");
+    expect(cleanStorefrontText("Loacker Hazelnut (Demo)")).toBe("Loacker Hazelnut");
+    expect(cleanStorefrontText("منتج عرض تجريبي بوسم تجريبي على السعر.")).toBe("");
+    expect(cleanStorefrontText("ويفر مقرمش — منتج للعرض التجريبي.")).toBe("ويفر مقرمش");
+  });
+});
+
+describe("resolveCatalogInquiryState", () => {
+  it("hides unconfirmed prices and builds encoded WhatsApp inquiry links with exact Muse copy when ordering is closed or item is demo (#733/#735)", () => {
+    const arClosed = resolveCatalogInquiryState({
+      lang: "ar",
+      status: "ready",
+      settings: { orderingOpen: false, deliveryFeePiasters: null, pickupEnabled: true, whatsappPhone: "201039033094", demoMode: true },
+      productName: "ديب ميلت اللوتس",
+      isDemoItem: true,
+    });
+    expect(arClosed.isInquiryOnly).toBe(true);
+    expect(arClosed.hidePrice).toBe(true);
+    expect(arClosed.priceNote).toBe("السعر والتوفر عند الاستفسار");
+    expect(arClosed.buttonLabel).toBe("اسأل عن التوفر عبر واتساب");
+    expect(arClosed.whatsappUrl).toBe(
+      `https://wa.me/201039033094?text=${encodeURIComponent("أهلًا شيكولانا، حابب أستفسر عن توفر وسعر «ديب ميلت اللوتس». هل هو متاح حاليًا؟")}`,
+    );
+
+    const enClosed = resolveCatalogInquiryState({
+      lang: "en",
+      status: "ready",
+      settings: { orderingOpen: false, deliveryFeePiasters: null, pickupEnabled: true, whatsappPhone: "201039033094", demoMode: true },
+      productName: "Lotus Biscotti",
+      isDemoItem: true,
+    });
+    expect(enClosed.priceNote).toBe("Price and availability on request");
+    expect(enClosed.buttonLabel).toBe("Ask about availability on WhatsApp");
+    expect(enClosed.whatsappUrl).toBe(
+      `https://wa.me/201039033094?text=${encodeURIComponent("Hi Chocolana, I'd like to ask about the availability and current price of “Lotus Biscotti”. Is it currently available?")}`,
+    );
+
+    const noPhone = resolveCatalogInquiryState({
+      lang: "ar",
+      status: "ready",
+      settings: { orderingOpen: false, deliveryFeePiasters: null, pickupEnabled: true, whatsappPhone: null, demoMode: true },
+      productName: "ديب ميلت اللوتس",
+      isDemoItem: true,
+    });
+    expect(noPhone.isInquiryOnly).toBe(true);
+    expect(noPhone.whatsappUrl).toBeNull();
+
+    const liveProduct = resolveCatalogInquiryState({
+      lang: "ar",
+      status: "ready",
+      settings: { orderingOpen: true, deliveryFeePiasters: null, pickupEnabled: true, whatsappPhone: "201039033094", demoMode: false },
+      productName: "ترافل دارك",
+      isDemoItem: false,
+    });
+    expect(liveProduct.isInquiryOnly).toBe(false);
+    expect(liveProduct.hidePrice).toBe(false);
+    expect(liveProduct.whatsappUrl).toBeNull();
   });
 });

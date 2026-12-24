@@ -19,10 +19,10 @@ import {
   selectRelatedProducts,
   type StockBadgeTone,
 } from "@/lib/product-detail-helpers";
-import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
   applyLocalizedDocumentTitle,
+  cleanStorefrontText,
   formatLocalizedDocumentTitle,
   formatMoney,
   getMaxAddableQty,
@@ -34,7 +34,12 @@ import {
   type CartMap,
   type Lang,
 } from "@/lib/store-client-state";
-import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import { isDemoProduct } from "@/lib/site-seo";
+import {
+  resolveCatalogInquiryState,
+  type FulfillmentCopyStatus,
+  type StoreFulfillmentSettings,
+} from "@/lib/store-fulfillment";
 import {
   getCartLimitToastMessage,
   getFavoriteToastPayload,
@@ -218,13 +223,14 @@ export default function ProductDetailShell({ id }: { id: string }) {
 
   const t = copy[lang];
   const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
-  const title = product ? (lang === "ar" ? product.nameAr || product.nameEn : product.nameEn || product.nameAr) : id;
+  const rawTitle = product ? (lang === "ar" ? product.nameAr || product.nameEn : product.nameEn || product.nameAr) : id;
+  const title = product ? cleanStorefrontText(rawTitle) || rawTitle : id;
   const rawDesc = product
     ? lang === "ar"
       ? product.descriptionAr || product.descriptionEn
       : product.descriptionEn || product.descriptionAr
     : "";
-  const desc = rawDesc.trim();
+  const desc = cleanStorefrontText(rawDesc.trim());
   const isFav = Boolean(product && fav.isFavorite(product.id));
   const maxAddable = product ? getMaxAddableQty(cart, product) : 0;
   const effectiveQty = maxAddable > 0 ? Math.min(Math.max(1, qty), maxAddable) : 1;
@@ -245,6 +251,17 @@ export default function ProductDetailShell({ id }: { id: string }) {
   const relatedProducts = useMemo(
     () => selectRelatedProducts(catalogProducts, product, 4),
     [catalogProducts, product],
+  );
+  const inquiry = useMemo(
+    () =>
+      resolveCatalogInquiryState({
+        lang,
+        status: settingsStatus,
+        settings,
+        productName: title,
+        isDemoItem: product ? isDemoProduct(product) : true,
+      }),
+    [lang, product, settings, settingsStatus, title],
   );
 
   useEffect(() => {
@@ -432,54 +449,76 @@ export default function ProductDetailShell({ id }: { id: string }) {
                 <div className={styles.badges}>
                   <span className={stockBadgeClass(badges.stockTone)}>{badges.stockLabel}</span>
                   {badges.discountLabel && <span className={styles.salePill}>{badges.discountLabel}</span>}
-                  {isDemoProduct(product) && <span className={styles.demoPill}>{t.demo}</span>}
                 </div>
 
                 <h1 className={styles.title}>{title}</h1>
-                <p className={styles.price}>
-                  {formatMoney(lang, product.pricePiasters)}
-                  {product.compareAtPiasters && product.compareAtPiasters > product.pricePiasters ? (
-                    <del>{formatMoney(lang, product.compareAtPiasters)}</del>
-                  ) : null}
-                </p>
+                {inquiry.isInquiryOnly ? (
+                  <p className={styles.desc} style={{ marginBottom: 14 }}>{inquiry.priceNote}</p>
+                ) : (
+                  <>
+                    <p className={styles.price}>
+                      {formatMoney(lang, product.pricePiasters)}
+                      {product.compareAtPiasters && product.compareAtPiasters > product.pricePiasters ? (
+                        <del>{formatMoney(lang, product.compareAtPiasters)}</del>
+                      ) : null}
+                    </p>
+                    <div className={styles.detailQtyRow}>
+                      <span className={styles.detailQtyLabel}>{t.qtyLabel}</span>
+                      <div className={styles.qtyControls}>
+                        <button
+                          type="button"
+                          aria-label={t.minus}
+                          disabled={maxAddable <= 0 || effectiveQty <= 1}
+                          onClick={() => setQty(Math.max(1, effectiveQty - 1))}
+                        >
+                          −
+                        </button>
+                        <span>{formatCountForLang(effectiveQty, lang)}</span>
+                        <button
+                          type="button"
+                          aria-label={t.plus}
+                          disabled={maxAddable <= 0 || effectiveQty >= maxAddable}
+                          onClick={() => setQty(Math.min(maxAddable, effectiveQty + 1))}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <p className={styles.desc} style={{ marginTop: -6, fontSize: "0.84rem" }}>
+                      {t.limitNote}
+                    </p>
+                  </>
+                )}
 
                 {fav.error === "limit" && <p className={styles.alert}>{toastCopy.favorites.limit[lang]}</p>}
 
-                <div className={styles.detailQtyRow}>
-                  <span className={styles.detailQtyLabel}>{t.qtyLabel}</span>
-                  <div className={styles.qtyControls}>
-                    <button
-                      type="button"
-                      aria-label={t.minus}
-                      disabled={maxAddable <= 0 || effectiveQty <= 1}
-                      onClick={() => setQty(Math.max(1, effectiveQty - 1))}
-                    >
-                      −
-                    </button>
-                    <span>{formatCountForLang(effectiveQty, lang)}</span>
-                    <button
-                      type="button"
-                      aria-label={t.plus}
-                      disabled={maxAddable <= 0 || effectiveQty >= maxAddable}
-                      onClick={() => setQty(Math.min(maxAddable, effectiveQty + 1))}
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-                <p className={styles.desc} style={{ marginTop: -6, fontSize: "0.84rem" }}>
-                  {t.limitNote}
-                </p>
-
                 <div className={styles.actions}>
-                  <button
-                    type="button"
-                    className={styles.primaryBtn}
-                    disabled={maxAddable <= 0}
-                    onClick={handleAddToCart}
-                  >
-                    {addedNote ? `${t.added} (${formatCountForLang(cart[product.id] ?? 0, lang)})` : t.addToCart}
-                  </button>
+                  {inquiry.isInquiryOnly ? (
+                    inquiry.whatsappUrl && (
+                      <a
+                        href={inquiry.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.primaryBtn}
+                      >
+                        {inquiry.buttonLabel}
+                      </a>
+                    )
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.primaryBtn}
+                        disabled={maxAddable <= 0}
+                        onClick={handleAddToCart}
+                      >
+                        {addedNote ? `${t.added} (${formatCountForLang(cart[product.id] ?? 0, lang)})` : t.addToCart}
+                      </button>
+                      <Link href="/cart" className={styles.secondaryBtn}>
+                        {t.viewCart}
+                      </Link>
+                    </>
+                  )}
                   {flags.customerAccounts && (
                     <button
                       type="button"
@@ -491,9 +530,6 @@ export default function ProductDetailShell({ id }: { id: string }) {
                       {isFav ? t.savedFav : t.saveFav}
                     </button>
                   )}
-                  <Link href="/cart" className={styles.secondaryBtn}>
-                    {t.viewCart}
-                  </Link>
                   <button
                     type="button"
                     className={styles.secondaryBtn}
@@ -534,9 +570,17 @@ export default function ProductDetailShell({ id }: { id: string }) {
             <h2 className={styles.sectionHeading}>{t.relatedHeading}</h2>
             <div className={styles.grid}>
               {relatedProducts.map((item) => {
-                const itemTitle =
+                const rawItemTitle =
                   lang === "ar" ? item.nameAr || item.nameEn : item.nameEn || item.nameAr;
+                const itemTitle = cleanStorefrontText(rawItemTitle) || rawItemTitle;
                 const itemImg = item.imageUrl || item.imageUrls?.[0];
+                const relInquiry = resolveCatalogInquiryState({
+                  lang,
+                  status: settingsStatus,
+                  settings,
+                  productName: itemTitle,
+                  isDemoItem: isDemoProduct(item),
+                });
                 return (
                   <article key={item.id} className={styles.relatedCard}>
                     <Link href={`/product/${encodeURIComponent(item.id)}`}>
@@ -545,9 +589,15 @@ export default function ProductDetailShell({ id }: { id: string }) {
                     <Link href={`/product/${encodeURIComponent(item.id)}`}>
                       <strong>{itemTitle}</strong>
                     </Link>
-                    <p className={styles.price} style={{ margin: 0, fontSize: "1.08rem" }}>
-                      {formatMoney(lang, item.pricePiasters)}
-                    </p>
+                    {relInquiry.isInquiryOnly ? (
+                      <p className={styles.desc} style={{ margin: 0, fontSize: "0.86rem" }}>
+                        {relInquiry.priceNote}
+                      </p>
+                    ) : (
+                      <p className={styles.price} style={{ margin: 0, fontSize: "1.08rem" }}>
+                        {formatMoney(lang, item.pricePiasters)}
+                      </p>
+                    )}
                   </article>
                 );
               })}
@@ -556,41 +606,63 @@ export default function ProductDetailShell({ id }: { id: string }) {
         )}
       </main>
 
-      {showStickyBar && product && (
+      {showStickyBar && product && (!inquiry.isInquiryOnly || inquiry.whatsappUrl) && (
         <div className={styles.stickyBar} data-pdp-sticky="true">
-          <div className={styles.stickyMeta}>
-            <span className={styles.stickyPrice}>{formatMoney(lang, product.pricePiasters)}</span>
-          </div>
-          <div className={styles.stickyControls}>
-            <div className={styles.qtyControls}>
-              <button
-                type="button"
-                aria-label={t.stickyMinus}
-                disabled={maxAddable <= 0 || effectiveQty <= 1}
-                onClick={() => setQty(Math.max(1, effectiveQty - 1))}
-              >
-                −
-              </button>
-              <span>{formatCountForLang(effectiveQty, lang)}</span>
-              <button
-                type="button"
-                aria-label={t.stickyPlus}
-                disabled={maxAddable <= 0 || effectiveQty >= maxAddable}
-                onClick={() => setQty(Math.min(maxAddable, effectiveQty + 1))}
-              >
-                +
-              </button>
-            </div>
-            <button
-              type="button"
-              className={styles.stickyAddBtn}
-              aria-label={t.stickyAdd}
-              disabled={maxAddable <= 0}
-              onClick={handleAddToCart}
-            >
-              {t.addToCart}
-            </button>
-          </div>
+          {inquiry.isInquiryOnly && inquiry.whatsappUrl ? (
+            <>
+              <div className={styles.stickyMeta}>
+                <span className={styles.desc} style={{ margin: 0, fontSize: "0.84rem" }}>
+                  {inquiry.priceNote}
+                </span>
+              </div>
+              <div className={styles.stickyControls}>
+                <a
+                  href={inquiry.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.stickyAddBtn}
+                >
+                  {inquiry.buttonLabel}
+                </a>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={styles.stickyMeta}>
+                <span className={styles.stickyPrice}>{formatMoney(lang, product.pricePiasters)}</span>
+              </div>
+              <div className={styles.stickyControls}>
+                <div className={styles.qtyControls}>
+                  <button
+                    type="button"
+                    aria-label={t.stickyMinus}
+                    disabled={maxAddable <= 0 || effectiveQty <= 1}
+                    onClick={() => setQty(Math.max(1, effectiveQty - 1))}
+                  >
+                    −
+                  </button>
+                  <span>{formatCountForLang(effectiveQty, lang)}</span>
+                  <button
+                    type="button"
+                    aria-label={t.stickyPlus}
+                    disabled={maxAddable <= 0 || effectiveQty >= maxAddable}
+                    onClick={() => setQty(Math.min(maxAddable, effectiveQty + 1))}
+                  >
+                    +
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className={styles.stickyAddBtn}
+                  aria-label={t.stickyAdd}
+                  disabled={maxAddable <= 0}
+                  onClick={handleAddToCart}
+                >
+                  {t.addToCart}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 

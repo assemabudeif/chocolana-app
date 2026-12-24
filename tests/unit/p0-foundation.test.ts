@@ -723,7 +723,7 @@ describe("P0 WhatsApp & backup script configuration", () => {
     expect(() => assertEmulatorRestoreEnvironment("prod-chocolana")).toThrow();
   });
 
-  it("renders demoMode banner across SiteHeader, omits unready policy links, toggles demoMode in settings, and protects live orders from delete (#586/#588)", async () => {
+  it("omits public demo banner across SiteHeader, omits unready policy links, toggles demoMode in settings, and protects live orders from delete (#586/#588/#721)", async () => {
     const bannerOnHtml = renderToStaticMarkup(
       createElement(SiteHeader, {
         lang: "ar",
@@ -733,7 +733,8 @@ describe("P0 WhatsApp & backup script configuration", () => {
         onToggleLanguage: () => {},
       }),
     );
-    expect(bannerOnHtml).toContain("المتجر في مرحلة التجهيز");
+    expect(bannerOnHtml).not.toContain("المتجر في مرحلة التجهيز");
+    expect(bannerOnHtml).not.toContain("تجريبي");
 
     const bannerOffHtml = renderToStaticMarkup(
       createElement(SiteHeader, {
@@ -755,7 +756,7 @@ describe("P0 WhatsApp & backup script configuration", () => {
         onToggleLanguage: () => {},
       }),
     );
-    expect(bannerErrorHtml).toContain("المتجر في مرحلة التجهيز");
+    expect(bannerErrorHtml).not.toContain("المتجر في مرحلة التجهيز");
 
     const footerHtml = renderToStaticMarkup(
       createElement(SiteFooter, { lang: "en", currentRoute: "storefront" }),
