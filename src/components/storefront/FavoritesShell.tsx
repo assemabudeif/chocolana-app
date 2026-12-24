@@ -244,7 +244,7 @@ export default function FavoritesShell() {
                       : null;
                     return (
                       <article key={entry.productId} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
-                        {(!entry.available || !product || product.stock <= 0) && (
+                        {(!entry.available || !product || (!favInquiry?.isInquiryOnly && product.stock <= 0)) && (
                           <div className={styles.badges}>
                             <span className={styles.soldPill}>{t.unavailable}</span>
                           </div>

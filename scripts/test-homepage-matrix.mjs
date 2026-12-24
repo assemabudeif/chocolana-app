@@ -246,6 +246,8 @@ try {
       await page.goto(base, { waitUntil: "networkidle" });
       const demoCard = page.locator("main section#catalog article").filter({ has: page.locator('a[href="/product/seed-test-1"]') });
       await demoCard.locator("button[aria-pressed]").click();
+      const zeroStockCard = page.locator("main section#catalog article").filter({ has: page.locator('a[href="/product/seed-test-3"]') });
+      await zeroStockCard.locator("button[aria-pressed]").click();
       assert.equal(new URL(page.url()).pathname, "/");
       const contactSectionText = await page.locator("section#contact-visit").innerText();
       assert(contactSectionText.includes("للاستفسار عن التوفر"), `Expected contact availability label, got: ${contactSectionText}`);
@@ -270,6 +272,10 @@ try {
       await page.goto(`${base}/contact`, { waitUntil: "networkidle" });
       await page.getByText("للاستفسار عن التوفر", { exact: false }).waitFor();
       assert.equal(await page.locator('main a[href="https://wa.me/201039033094"]').count(), 1);
+      await page.goto(`${base}/favorites`, { waitUntil: "networkidle" });
+      await page.getByText("نسكافيه أمريكانو").waitFor();
+      const favText = await page.locator("main").innerText();
+      assert(!/غير متاح/.test(favText), `Unavailable badge leaked on /favorites in inquiry mode: ${favText}`);
       await page.goto(`${base}/checkout`, { waitUntil: "networkidle" });
       assert.equal(await page.getByText(/المتجر في مرحلة التجهيز/).count(), 0, "Demo banner leaked on closed checkout");
     }
