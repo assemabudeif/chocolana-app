@@ -201,13 +201,13 @@ export function resolveFulfillmentCopy(
           heroText: `Discover your favourites at Chocolana and order for store pickup.`,
           perks: [
             { key: "pickup", label: "Store pickup", icon: "◇" },
-            { key: "cod", label: "Cash on delivery", icon: "◈" },
+            { key: "cod", label: "Cash on pickup", icon: "◈" },
             { key: "city", label: `Chocolana — ${cityEn}`, icon: "⌖" },
           ],
-          footerSummary: `${storeDescEn} Currently available for store pickup with cash on delivery.`,
-          footerBadge: "Store pickup • Cash on delivery",
+          footerSummary: `${storeDescEn} Currently available for store pickup with cash on pickup.`,
+          footerBadge: "Store pickup • Cash on pickup",
           footerFulfillmentLinkLabel: "Pickup & Payment",
-          faqFulfillmentAnswer: "Store pickup is currently available with cash on delivery.",
+          faqFulfillmentAnswer: "Store pickup is currently available with cash on pickup.",
         };
   }
 

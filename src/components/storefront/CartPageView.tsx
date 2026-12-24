@@ -8,9 +8,13 @@ import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
+  applyLocalizedDocumentTitle,
   CART_STORAGE_KEY,
+  formatLocalizedDocumentTitle,
   formatMoney,
+  getMaxAddableQty,
   isMockOnlyProduct,
+  isSafeImageUrl,
   readStoredCart,
   readStoredLang,
   writeStoredCart,
@@ -63,6 +67,20 @@ const copy = {
   },
 } as const;
 
+function CartItemThumbnail({ src, alt }: { src?: string | null; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className={styles.cartThumb}>
+      {isSafeImageUrl(src) && !failed ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={src} alt={alt} width={68} height={68} onError={() => setFailed(true)} />
+      ) : (
+        <span aria-hidden="true">◆</span>
+      )}
+    </div>
+  );
+}
+
 export default function CartPageView() {
   const [lang, setLang] = useState<Lang>("ar");
   const [cart, setCart] = useState<CartMap>({});
@@ -105,6 +123,7 @@ export default function CartPageView() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     writeStoredLang(lang);
+    return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("cart", lang));
   }, [lang]);
 
   const t = copy[lang];
@@ -190,25 +209,29 @@ export default function CartPageView() {
             <div className={styles.listStack}>
               {lines.map((line) => (
                 <article key={line.id} className={styles.rowCard}>
-                  <div>
-                    {line.product ? (
-                      <>
-                        <Link href={`/product/${encodeURIComponent(line.id)}`}>
-                          <strong>{lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr}</strong>
-                        </Link>
-                        <div>
-                          <span>{formatMoney(lang, line.product.pricePiasters * line.qty)}</span>
-                          {isDemoProduct(line.product) && (
-                            <span className={styles.demoPill} style={{ marginInlineStart: 8 }}>
-                              {t.demo}
-                            </span>
-                          )}
-                        </div>
-                        {line.qty > line.product.stock && <p className={styles.alert}>{t.stockWarning}</p>}
-                      </>
-                    ) : (
-                      <strong>{t.unavailable} ({line.id})</strong>
+                  <div className={styles.cartItemLead}>
+                    {line.product && (
+                      <CartItemThumbnail
+                        src={line.product.imageUrl || line.product.imageUrls?.[0]}
+                        alt={lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr}
+                      />
                     )}
+                    <div style={{ minWidth: 0 }}>
+                      {line.product ? (
+                        <>
+                          <Link href={`/product/${encodeURIComponent(line.id)}`}>
+                            <strong>{lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr}</strong>
+                          </Link>
+                          <div className={styles.cartMetaRow}>
+                            <span>{formatMoney(lang, line.product.pricePiasters * line.qty)}</span>
+                            {isDemoProduct(line.product) && <span className={styles.demoPill}>{t.demo}</span>}
+                          </div>
+                          {line.qty > line.product.stock && <p className={styles.alert}>{t.stockWarning}</p>}
+                        </>
+                      ) : (
+                        <strong>{t.unavailable} ({line.id})</strong>
+                      )}
+                    </div>
                   </div>
 
                   <div className={styles.actions}>
@@ -221,7 +244,7 @@ export default function CartPageView() {
                         <button
                           type="button"
                           onClick={() => updateQty(line.id, 1)}
-                          disabled={totalQty >= 30 || line.qty >= Math.min(line.product.stock, 10)}
+                          disabled={getMaxAddableQty(cart, line.product) === 0}
                           aria-label="+"
                         >
                           +

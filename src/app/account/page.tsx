@@ -5,7 +5,7 @@ import { privatePageRobots } from "@/lib/site-seo";
 export const metadata: Metadata = {
   title: "حسابي | Account",
   robots: privatePageRobots,
-  description: "حساب العميل وعناوين التوصيل في شيكولانا. Chocolana customer account and Mallawi addresses.",
+  description: "حساب العميل وعناوينك في شيكولانا. Chocolana customer account and Mallawi addresses.",
 };
 
 export default function AccountPage() {

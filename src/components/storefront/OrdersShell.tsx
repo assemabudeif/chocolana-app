@@ -13,6 +13,8 @@ import {
 } from "@/lib/account-client";
 import { formatCountForLang } from "@/lib/format";
 import {
+  applyLocalizedDocumentTitle,
+  formatLocalizedDocumentTitle,
   formatMoney,
   localizeOrderStatus,
   observeCustomerAuth,
@@ -159,6 +161,7 @@ export default function OrdersShell() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     writeStoredLang(lang);
+    return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("orders", lang));
   }, [lang]);
 
   const t = copy[lang];

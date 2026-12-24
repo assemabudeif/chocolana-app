@@ -8,8 +8,11 @@ import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
+  applyLocalizedDocumentTitle,
+  formatLocalizedDocumentTitle,
   formatMoney,
-  isMockOnlyProduct,
+  getMaxAddableQty,
+  isSafeImageUrl,
   readStoredCart,
   readStoredLang,
   writeStoredCart,
@@ -38,6 +41,10 @@ const copy = {
     saveFav: "أضف للمفضلة",
     savedFav: "في المفضلة",
     favLimit: "الحد الأقصى للمفضلة ١٠٠ منتج.",
+    qtyLabel: "الكمية",
+    minus: "تقليل الكمية",
+    plus: "زيادة الكمية",
+    limitNote: "الحد الأقصى ١٠ قطع للمنتج و٣٠ قطعة في الطلب.",
   },
   en: {
     home: "Home",
@@ -54,6 +61,10 @@ const copy = {
     saveFav: "Add to favorites",
     savedFav: "Saved in favorites",
     favLimit: "Favorites limit is 100 items.",
+    qtyLabel: "Quantity",
+    minus: "Decrease quantity",
+    plus: "Increase quantity",
+    limitNote: "Maximum 10 units per product and 30 per order.",
   },
 } as const;
 
@@ -66,6 +77,8 @@ export default function ProductDetailShell({ id }: { id: string }) {
   const [settings, setSettings] = useState<StoreFulfillmentSettings | null>(null);
   const [settingsStatus, setSettingsStatus] = useState<FulfillmentCopyStatus>("loading");
   const [addedNote, setAddedNote] = useState(false);
+  const [qty, setQty] = useState(1);
+  const [imgFailed, setImgFailed] = useState(false);
   const fav = useCustomerFavorites();
 
   useEffect(() => {
@@ -81,16 +94,31 @@ export default function ProductDetailShell({ id }: { id: string }) {
     };
   }, []);
 
+  const t = copy[lang];
+  const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
+  const title = product ? (lang === "ar" ? product.nameAr || product.nameEn : product.nameEn || product.nameAr) : id;
+  const desc = product
+    ? lang === "ar"
+      ? product.descriptionAr || product.descriptionEn
+      : product.descriptionEn || product.descriptionAr
+    : "";
+  const isFav = Boolean(product && fav.isFavorite(product.id));
+  const maxAddable = product ? getMaxAddableQty(cart, product) : 0;
+  const effectiveQty = maxAddable > 0 ? Math.min(Math.max(1, qty), maxAddable) : 1;
+
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     writeStoredLang(lang);
-  }, [lang]);
+    return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("product", lang, product ? title : undefined));
+  }, [lang, product, title]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(false);
+    setQty(1);
+    setImgFailed(false);
 
     fetch(`/api/products/by-id/${encodeURIComponent(id)}`, { cache: "no-store" })
       .then(async (res) => {
@@ -131,21 +159,12 @@ export default function ProductDetailShell({ id }: { id: string }) {
     };
   }, [id]);
 
-  const t = copy[lang];
-  const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
-  const title = product ? (lang === "ar" ? product.nameAr || product.nameEn : product.nameEn || product.nameAr) : id;
-  const desc = product
-    ? lang === "ar"
-      ? product.descriptionAr || product.descriptionEn
-      : product.descriptionEn || product.descriptionAr
-    : "";
-  const isFav = Boolean(product && fav.isFavorite(product.id));
-
   function handleAddToCart() {
-    if (!product || product.stock <= 0 || totalQty >= 30) return;
-    const updated = applyCartDelta(cart, product, 1);
+    if (!product || maxAddable <= 0) return;
+    const updated = applyCartDelta(cart, product, effectiveQty);
     setCart(updated);
     writeStoredCart(updated);
+    setQty(1);
     setAddedNote(true);
   }
 
@@ -187,11 +206,11 @@ export default function ProductDetailShell({ id }: { id: string }) {
           {!loading && product && (
             <div className={styles.detailGrid}>
               <div className={styles.mediaFrame}>
-                {product.imageUrl || product.imageUrls[0] ? (
+                {isSafeImageUrl(product.imageUrl || product.imageUrls?.[0]) && !imgFailed ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={product.imageUrl || product.imageUrls[0]} alt={title} />
+                  <img src={(product.imageUrl || product.imageUrls?.[0]) as string} alt={title} onError={() => setImgFailed(true)} />
                 ) : (
-                  <span>✦</span>
+                  <span>◆</span>
                 )}
               </div>
 
@@ -214,11 +233,37 @@ export default function ProductDetailShell({ id }: { id: string }) {
                 {desc && <p className={styles.desc}>{desc}</p>}
                 {fav.error === "limit" && <p className={styles.alert}>{t.favLimit}</p>}
 
+                <div className={styles.detailQtyRow}>
+                  <span className={styles.detailQtyLabel}>{t.qtyLabel}</span>
+                  <div className={styles.qtyControls}>
+                    <button
+                      type="button"
+                      aria-label={t.minus}
+                      disabled={maxAddable <= 0 || effectiveQty <= 1}
+                      onClick={() => setQty(Math.max(1, effectiveQty - 1))}
+                    >
+                      −
+                    </button>
+                    <span>{formatCountForLang(effectiveQty, lang)}</span>
+                    <button
+                      type="button"
+                      aria-label={t.plus}
+                      disabled={maxAddable <= 0 || effectiveQty >= maxAddable}
+                      onClick={() => setQty(Math.min(maxAddable, effectiveQty + 1))}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <p className={styles.desc} style={{ marginTop: -6, fontSize: "0.84rem" }}>
+                  {t.limitNote}
+                </p>
+
                 <div className={styles.actions}>
                   <button
                     type="button"
                     className={styles.primaryBtn}
-                    disabled={totalQty >= 30 || product.stock <= 0 || isMockOnlyProduct(product) || (cart[product.id] ?? 0) >= Math.min(product.stock, 10)}
+                    disabled={maxAddable <= 0}
                     onClick={handleAddToCart}
                   >
                     {addedNote ? `${t.added} (${formatCountForLang(cart[product.id] ?? 0, lang)})` : t.addToCart}

@@ -8,6 +8,8 @@ import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
+  applyLocalizedDocumentTitle,
+  formatLocalizedDocumentTitle,
   formatMoney,
   isMockOnlyProduct,
   readStoredCart,
@@ -98,6 +100,7 @@ export default function FavoritesShell() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     writeStoredLang(lang);
+    return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("favorites", lang));
   }, [lang]);
 
   const t = copy[lang];

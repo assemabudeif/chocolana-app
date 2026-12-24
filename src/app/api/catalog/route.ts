@@ -24,8 +24,10 @@ export async function GET(req: Request) {
     }
     if (search) {
       products = products.filter((p) =>
-        [p.nameAr, p.nameEn, p.sku, ...((p.tags as string[]) ?? [])]
-          .some((v) => typeof v === "string" && v.toLowerCase().includes(search)));
+        [
+          p.nameAr, p.nameEn, p.descriptionAr, p.descriptionEn, p.sku,
+          ...(Array.isArray(p.tags) ? p.tags : []),
+        ].some((v) => typeof v === "string" && v.toLowerCase().includes(search)));
     }
     return Response.json({ categories, products, settings: await getStoreSettings() });
   } catch (err) { return errorResponse(err); }

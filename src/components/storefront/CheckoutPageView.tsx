@@ -8,7 +8,9 @@ import SiteHeader from "@/components/shared/SiteHeader";
 import { fetchAddresses, fetchProfile, type CustomerAddress } from "@/lib/account-client";
 import { formatCountForLang } from "@/lib/format";
 import {
+  applyLocalizedDocumentTitle,
   clearStoredOrderAttempt,
+  formatLocalizedDocumentTitle,
   formatMoney,
   isMockOnlyProduct,
   observeCustomerAuth,
@@ -75,6 +77,8 @@ const copy = {
     deliveryFee: "رسوم التوصيل",
     total: "الإجمالي",
     cod: "الدفع عند الاستلام",
+    cashOnPickup: "الدفع عند الاستلام",
+    cashAtHandover: "الدفع عند الاستلام",
     submit: "تأكيد الطلب",
     submitting: "جاري إرسال الطلب…",
     recoverBtn: "التحقق من حالة الطلب السابق",
@@ -127,6 +131,8 @@ const copy = {
     deliveryFee: "Delivery fee",
     total: "Total",
     cod: "Cash on delivery",
+    cashOnPickup: "Cash on pickup",
+    cashAtHandover: "Pay in cash upon receipt",
     submit: "Place order",
     submitting: "Submitting order…",
     recoverBtn: "Check previous order status",
@@ -265,6 +271,7 @@ export default function CheckoutPageView() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     writeStoredLang(lang);
+    return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("checkout", lang));
   }, [lang]);
 
   const t = copy[lang];
@@ -495,7 +502,7 @@ export default function CheckoutPageView() {
               {t.orderNo}: #{confirmation.orderNumber}
             </p>
             <p className={styles.desc}>
-              {t.total}: {formatMoney(lang, confirmation.totalPiasters)} • {t.cod}
+              {t.total}: {formatMoney(lang, confirmation.totalPiasters)} • {t.cashAtHandover}
             </p>
             <div className={styles.actions}>
               {confirmation.customerLinked && (
@@ -671,7 +678,7 @@ export default function CheckoutPageView() {
                     <strong>
                       {t.total}: {formatMoney(lang, total)}
                     </strong>{" "}
-                    ({t.cod})
+                    ({fulfillment === "pickup" ? t.cashOnPickup : t.cod})
                   </div>
                   <button type="submit" className={styles.primaryBtn} disabled={!authReady || busy || invalidCart}>
                     {busy ? t.submitting : t.submit}

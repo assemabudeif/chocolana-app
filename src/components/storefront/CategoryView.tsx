@@ -9,13 +9,18 @@ import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
+  applyLocalizedDocumentTitle,
+  filterAndSortCatalogProducts,
+  formatLocalizedDocumentTitle,
   formatMoney,
-  isMockOnlyProduct,
+  getMaxAddableQty,
+  isSafeImageUrl,
   readStoredCart,
   readStoredLang,
   writeStoredCart,
   writeStoredLang,
   type CartMap,
+  type CatalogSort,
   type Lang,
 } from "@/lib/store-client-state";
 import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
@@ -34,6 +39,10 @@ const copy = {
     notFound: "الفئة غير موجودة أو غير متاحة حاليًا.",
     backToShop: "اتفرج على التشكيلة",
     search: "ابحث داخل الفئة…",
+    sortLabel: "ترتيب المنتجات",
+    sortDefault: "الترتيب الافتراضي",
+    sortAsc: "السعر: من الأقل للأعلى",
+    sortDesc: "السعر: من الأعلى للأقل",
     available: "متوفر",
     soldout: "نفد المخزون",
     demo: "تجريبي",
@@ -53,6 +62,10 @@ const copy = {
     notFound: "This category was not found or is currently inactive.",
     backToShop: "Browse the collection",
     search: "Search in this category…",
+    sortLabel: "Sort products",
+    sortDefault: "Default order",
+    sortAsc: "Price: Low to High",
+    sortDesc: "Price: High to Low",
     available: "In stock",
     soldout: "Sold out",
     demo: "Demo",
@@ -64,6 +77,16 @@ const copy = {
   },
 } as const;
 
+function CategoryProductThumb({ src, alt }: { src?: string | null; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  return isSafeImageUrl(src) && !failed ? (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
+  ) : (
+    <span>◆</span>
+  );
+}
+
 export default function CategoryView({ id }: { id: string }) {
   const [lang, setLang] = useState<Lang>("ar");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -72,6 +95,7 @@ export default function CategoryView({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<CatalogSort>("default");
   const [cart, setCart] = useState<CartMap>({});
   const fav = useCustomerFavorites();
 
@@ -110,27 +134,33 @@ export default function CategoryView({ id }: { id: string }) {
     };
   }, []);
 
-  useEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-    writeStoredLang(lang);
-  }, [lang]);
-
   const t = copy[lang];
   const decodedId = decodeURIComponent(id);
   const activeCategory = useMemo(
     () => categories.find((c) => c.id === decodedId) ?? null,
     [categories, decodedId],
   );
+  const activeCategoryName = activeCategory
+    ? lang === "ar"
+      ? activeCategory.nameAr
+      : activeCategory.nameEn || activeCategory.nameAr
+    : undefined;
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    writeStoredLang(lang);
+    return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("category", lang, activeCategoryName));
+  }, [lang, activeCategoryName]);
+
   const items = useMemo(() => {
     if (!activeCategory) return [];
-    const q = search.trim().toLowerCase();
-    return products.filter(
-      (p) =>
-        p.categoryId === activeCategory.id &&
-        (!q || p.nameAr.toLowerCase().includes(q) || p.nameEn.toLowerCase().includes(q)),
-    );
-  }, [activeCategory, products, search]);
+    return filterAndSortCatalogProducts(products, {
+      categoryId: activeCategory.id,
+      search,
+      sort,
+    });
+  }, [activeCategory, products, search, sort]);
   const hasDemo = useMemo(() => items.some(isDemoProduct), [items]);
   const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
@@ -207,11 +237,22 @@ export default function CategoryView({ id }: { id: string }) {
             <>
               <div className={styles.rowCard} style={{ marginBottom: 16 }}>
                 <h1 className={styles.title} style={{ margin: 0 }}>
-                  {lang === "ar" ? activeCategory.nameAr : activeCategory.nameEn || activeCategory.nameAr} (
-                  {formatCountForLang(items.length, lang)})
+                  {activeCategoryName} ({formatCountForLang(items.length, lang)})
                 </h1>
-                <div className={styles.formGrid} style={{ flex: "1 1 220px", minWidth: 0, maxWidth: 340 }}>
-                  <input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={(e) => setSearch(e.target.value)} />
+                <div className={styles.actions} style={{ flex: "1 1 320px", minWidth: 0, maxWidth: 520 }}>
+                  <div className={styles.formGrid} style={{ flex: "1 1 200px", minWidth: 0 }}>
+                    <input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={(e) => setSearch(e.target.value)} />
+                  </div>
+                  <select
+                    className={styles.sortSelect}
+                    aria-label={t.sortLabel}
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value as CatalogSort)}
+                  >
+                    <option value="default">{t.sortDefault}</option>
+                    <option value="price-asc">{t.sortAsc}</option>
+                    <option value="price-desc">{t.sortDesc}</option>
+                  </select>
                 </div>
               </div>
 
@@ -225,15 +266,11 @@ export default function CategoryView({ id }: { id: string }) {
                   {items.map((p) => {
                     const saved = fav.isFavorite(p.id);
                     const pName = lang === "ar" ? p.nameAr : p.nameEn || p.nameAr;
+                    const pDesc = (lang === "ar" ? p.descriptionAr || p.descriptionEn : p.descriptionEn || p.descriptionAr)?.trim();
                     return (
                       <article key={p.id} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
                         <Link href={`/product/${encodeURIComponent(p.id)}`} className={styles.mediaFrame}>
-                          {p.imageUrl || p.imageUrls[0] ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img src={p.imageUrl || p.imageUrls[0]} alt={pName} loading="lazy" />
-                          ) : (
-                            <span>✦</span>
-                          )}
+                          <CategoryProductThumb src={p.imageUrl || p.imageUrls?.[0]} alt={pName} />
                         </Link>
                         <div className={styles.badges}>
                           <span className={p.stock > 0 ? styles.pill : styles.soldPill}>
@@ -241,9 +278,11 @@ export default function CategoryView({ id }: { id: string }) {
                           </span>
                           {isDemoProduct(p) && <span className={styles.demoPill}>{t.demo}</span>}
                         </div>
+                        {activeCategoryName && <p className={styles.cardCategory}>{activeCategoryName}</p>}
                         <Link href={`/product/${encodeURIComponent(p.id)}`}>
                           <strong>{pName}</strong>
                         </Link>
+                        {pDesc && <p className={styles.cardDesc}>{pDesc}</p>}
                         <div className={styles.price} style={{ margin: 0, fontSize: "1.15rem" }}>
                           {formatMoney(lang, p.pricePiasters)}
                           {p.compareAtPiasters && p.compareAtPiasters > p.pricePiasters ? (
@@ -255,7 +294,7 @@ export default function CategoryView({ id }: { id: string }) {
                             type="button"
                             className={styles.primaryBtn}
                             style={{ flex: 1 }}
-                            disabled={totalQty >= 30 || p.stock <= 0 || isMockOnlyProduct(p) || (cart[p.id] ?? 0) >= Math.min(p.stock, 10)}
+                            disabled={getMaxAddableQty(cart, p) === 0}
                             onClick={() => addItem(p)}
                           >
                             {t.addToCart}

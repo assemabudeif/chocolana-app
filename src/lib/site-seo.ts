@@ -49,5 +49,5 @@ export function jsonLd(value: unknown) {
 /** Existing test catalog deliberately has nominal prices, not confirmed retail offers. */
 export function isDemoProduct(p: { id: string; nameAr?: string; nameEn?: string; tags?: string[] }) {
   return p.id.startsWith("seed-test-") || /(?:\(تجريبي\)|\(demo\))/i.test((p.nameAr ?? "") + " " + (p.nameEn ?? "")) ||
-    (p.tags ?? []).some(tag => /^(demo|test)$/i.test(tag));
+    (Array.isArray(p.tags) && p.tags.some(tag => typeof tag === "string" && /^(demo|test)$/i.test(tag)));
 }

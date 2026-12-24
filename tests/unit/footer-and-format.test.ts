@@ -9,12 +9,17 @@ import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
 import {
   applyCartDelta,
   clearStoredOrderAttempt,
+  filterAndSortCatalogProducts,
+  formatLocalizedDocumentTitle,
+  getMaxAddableQty,
   isMockOnlyProduct,
+  isSafeImageUrl,
   localizeOrderStatus,
   ORDER_ATTEMPT_STORAGE_KEY,
   readStoredOrderAttempt,
   writeStoredOrderAttempt,
 } from "@/lib/store-client-state";
+import type { Product } from "@/lib/types";
 import { resolveAccountFulfillmentCopy, resolveFulfillmentCopy } from "@/lib/store-fulfillment";
 
 // Vitest's default esbuild transform uses classic JSX runtime while Next.js uses automatic.
@@ -70,8 +75,9 @@ describe("resolveFulfillmentCopy", () => {
 
     expect(en.heroText).toContain("store pickup");
     expect(en.heroText).not.toContain("delivery");
-    expect(en.faqFulfillmentAnswer).toContain("Store pickup");
-    expect(en.footerBadge).toBe("Store pickup • Cash on delivery");
+    expect(en.faqFulfillmentAnswer).toContain("Cash on pickup".toLowerCase());
+    expect(en.footerBadge).toBe("Store pickup • Cash on pickup");
+    expect(en.perks.map((p) => p.label)).toContain("Cash on pickup");
   });
 
   it("surfaces delivery copy automatically once deliveryFeePiasters is configured", () => {
@@ -284,5 +290,92 @@ describe("store-client-state helpers", () => {
     } finally {
       Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: orig });
     }
+  });
+
+  it("filters by AR/EN name, description, SKU, tags and applies neutral/price sorting", () => {
+    const sampleProducts: Product[] = [
+      {
+        id: "p1",
+        sku: "CH-100",
+        slug: "p1",
+        nameAr: "شوكولاتة بندق",
+        nameEn: "Hazelnut Chocolate",
+        descriptionAr: "مذاق بندق محمص غني",
+        descriptionEn: "Rich roasted hazelnut ganache",
+        categoryId: "cat-1",
+        pricePiasters: 35000,
+        compareAtPiasters: null,
+        stock: 8,
+        imageUrl: "/img/test-catalog/a.jpg",
+        imageUrls: [],
+        tags: ["vip-gift"],
+        active: true,
+      },
+      {
+        id: "p2",
+        sku: "CH-200",
+        slug: "p2",
+        nameAr: "ترافل دارك",
+        nameEn: "Dark Truffle",
+        descriptionAr: "كاكاو داكن فاخر",
+        descriptionEn: "Luxury cocoa butter treat",
+        categoryId: "cat-1",
+        pricePiasters: 15000,
+        compareAtPiasters: null,
+        stock: 4,
+        imageUrl: "/img/test-catalog/b.jpg",
+        imageUrls: [],
+        tags: ["seasonal"],
+        active: true,
+      },
+      {
+        id: "p3",
+        sku: "CF-300",
+        slug: "p3",
+        nameAr: "قهوة كوكا",
+        nameEn: "Coca Coffee",
+        descriptionAr: "بن تركي فاتح",
+        descriptionEn: "Light roast coffee",
+        categoryId: "cat-2",
+        pricePiasters: 50000,
+        compareAtPiasters: null,
+        stock: 12,
+        imageUrl: null,
+        imageUrls: [],
+        tags: ["coffee"],
+        active: true,
+      },
+    ];
+
+    expect(filterAndSortCatalogProducts(sampleProducts).map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
+    expect(filterAndSortCatalogProducts(sampleProducts, { sort: "price-asc" }).map((p) => p.id)).toEqual(["p2", "p1", "p3"]);
+    expect(filterAndSortCatalogProducts(sampleProducts, { sort: "price-desc" }).map((p) => p.id)).toEqual(["p3", "p1", "p2"]);
+    expect(filterAndSortCatalogProducts(sampleProducts, { categoryId: "cat-1", search: "بندق محمص" }).map((p) => p.id)).toEqual(["p1"]);
+    expect(filterAndSortCatalogProducts(sampleProducts, { search: "luxury cocoa" }).map((p) => p.id)).toEqual(["p2"]);
+    expect(filterAndSortCatalogProducts(sampleProducts, { search: "cf-300" }).map((p) => p.id)).toEqual(["p3"]);
+    expect(filterAndSortCatalogProducts(sampleProducts, { search: "vip-gift" }).map((p) => p.id)).toEqual(["p1"]);
+  });
+
+  it("computes remaining addable quantity across stock, 10-per-item, 30-total, and mock-only limits", () => {
+    expect(getMaxAddableQty({}, { id: "a", stock: 6 })).toBe(6);
+    expect(getMaxAddableQty({ a: 4 }, { id: "a", stock: 25 })).toBe(6);
+    expect(getMaxAddableQty({ b: 27 }, { id: "a", stock: 10 })).toBe(3);
+    expect(getMaxAddableQty({ b: 30 }, { id: "a", stock: 10 })).toBe(0);
+    expect(getMaxAddableQty({}, { id: "m", stock: 10, tags: ["mock-only"] })).toBe(0);
+    expect(applyCartDelta({ a: 2 }, { id: "a", stock: 8 }, 4)).toEqual({ a: 6 });
+    expect(applyCartDelta({ a: 2 }, { id: "a", stock: 20 }, 15)).toEqual({ a: 10 });
+  });
+
+  it("validates safe image urls and builds localized AR/EN tab titles", () => {
+    expect(isSafeImageUrl("/img/test-catalog/coca-coffee.jpg")).toBe(true);
+    expect(isSafeImageUrl("https://example.com/p.jpg")).toBe(true);
+    expect(isSafeImageUrl("javascript:alert(1)")).toBe(false);
+    expect(isSafeImageUrl(null)).toBe(false);
+
+    expect(formatLocalizedDocumentTitle("storefront", "ar")).toContain("شيكولانا");
+    expect(formatLocalizedDocumentTitle("storefront", "en")).toContain("Chocolana — Palace of Happiness");
+    expect(formatLocalizedDocumentTitle("shop", "en")).toBe("Shop | Chocolana");
+    expect(formatLocalizedDocumentTitle("cart", "en")).toBe("Shopping Cart | Chocolana");
+    expect(formatLocalizedDocumentTitle("product", "en", "Dark Truffle")).toBe("Dark Truffle | Chocolana");
   });
 });

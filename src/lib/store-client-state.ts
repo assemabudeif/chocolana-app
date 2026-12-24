@@ -8,8 +8,25 @@ export const GUEST_FAVORITES_STORAGE_KEY = "chocolana-favorites-guest";
 export const LEGACY_FAVORITES_STORAGE_KEY = "chocolana-favorites";
 export const ORDER_ATTEMPT_STORAGE_KEY = "chocolana-order-attempt";
 export const MAX_FAVORITES_LIMIT = 100;
+export const MAX_PRODUCT_QTY = 10;
+export const MAX_CART_QTY = 30;
 
 export type Lang = "ar" | "en";
+export type CatalogSort = "default" | "price-asc" | "price-desc";
+export type TitleRoute =
+  | "storefront"
+  | "shop"
+  | "category"
+  | "product"
+  | "cart"
+  | "checkout"
+  | "orders"
+  | "favorites"
+  | "account"
+  | "about"
+  | "contact"
+  | "faq"
+  | "admin";
 export type CartMap = Record<string, number>;
 export type OrderAttempt = {
   fingerprint: string;
@@ -51,6 +68,93 @@ export function writeStoredCart(cart: CartMap) {
   } catch {}
 }
 
+/** Maximum additional units addable for a product given stock, per-product cap (10), and cart cap (30). */
+export function getMaxAddableQty(
+  cart: CartMap,
+  product: Pick<Product, "id" | "stock"> & { tags?: string[] },
+): number {
+  if (isMockOnlyProduct(product) || product.stock <= 0) return 0;
+  const current = cart[product.id] ?? 0;
+  const otherQty = Object.values(cart).reduce((n, q) => n + q, 0) - current;
+  const allowedTotalForItem = Math.min(product.stock, MAX_PRODUCT_QTY, MAX_CART_QTY - otherQty);
+  return Math.max(0, allowedTotalForItem - current);
+}
+
+/** Validates image URLs before rendering them in storefront cards, cart rows, or previews. */
+export function isSafeImageUrl(src: string | null | undefined): src is string {
+  return typeof src === "string" && (/^https?:\/\//i.test(src) || /^\/img\//.test(src));
+}
+
+/** Filters catalog products across AR/EN names, descriptions, SKU, and tags, then applies neutral or price sorting. */
+export function filterAndSortCatalogProducts(
+  products: Product[],
+  options: { categoryId?: string; search?: string; sort?: CatalogSort } = {},
+): Product[] {
+  const q = (options.search ?? "").trim().toLowerCase();
+  const cat = options.categoryId ?? "";
+  const sort = options.sort ?? "default";
+
+  const filtered = products.filter((p) => {
+    if (cat && p.categoryId !== cat) return false;
+    if (!q) return true;
+    return [p.nameAr, p.nameEn, p.descriptionAr, p.descriptionEn, p.sku, ...(Array.isArray(p.tags) ? p.tags : [])].some(
+      (field) => typeof field === "string" && field.toLowerCase().includes(q),
+    );
+  });
+
+  if (sort === "price-asc") {
+    return [...filtered].sort((a, b) => a.pricePiasters - b.pricePiasters);
+  }
+  if (sort === "price-desc") {
+    return [...filtered].sort((a, b) => b.pricePiasters - a.pricePiasters);
+  }
+  return filtered;
+}
+
+/** Computes a localized browser tab title without altering server SSR metadata or canonical links. */
+export function formatLocalizedDocumentTitle(route: TitleRoute, lang: Lang, customLabel?: string): string {
+  if (route === "storefront") {
+    return lang === "ar"
+      ? "شيكولانا — قصر السعادة | شوكولاتة وهدايا في ملوي"
+      : "Chocolana — Palace of Happiness | Chocolate & Gifts in Mallawi";
+  }
+  const cleanLabel = customLabel?.trim();
+  const staticTitles: Record<Exclude<TitleRoute, "storefront">, { ar: string; en: string }> = {
+    shop: { ar: "المتجر", en: "Shop" },
+    category: { ar: "شيكولانا — قصر السعادة", en: "Chocolana — Palace of Happiness" },
+    product: { ar: "شيكولانا — قصر السعادة", en: "Chocolana — Palace of Happiness" },
+    cart: { ar: "سلة التسوق", en: "Shopping Cart" },
+    checkout: { ar: "إتمام الطلب", en: "Checkout" },
+    orders: { ar: "طلباتي", en: "My orders" },
+    favorites: { ar: "المفضلة", en: "Favorites" },
+    account: { ar: "حسابي | Account", en: "My account" },
+    about: { ar: "عن شيكولانا", en: "About Chocolana" },
+    contact: { ar: "تواصل مع شيكولانا", en: "Contact Chocolana" },
+    faq: { ar: "الأسئلة الشائعة", en: "FAQ" },
+    admin: { ar: "إدارة المتجر", en: "Store Admin" },
+  };
+  const label = cleanLabel || staticTitles[route][lang];
+  return `${label} | Chocolana`;
+}
+
+/**
+ * Applies a localized browser tab title client-side and guards against Next.js App Router
+ * metadata reconciliation overwriting it back to the SSR default title after hydration.
+ */
+export function applyLocalizedDocumentTitle(nextTitle: string): () => void {
+  if (typeof document === "undefined") return () => {};
+  const sync = () => {
+    if (document.title !== nextTitle) {
+      document.title = nextTitle;
+    }
+  };
+  sync();
+  if (typeof MutationObserver === "undefined" || !document.head) return () => {};
+  const observer = new MutationObserver(() => sync());
+  observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+  return () => observer.disconnect();
+}
+
 export function applyCartDelta(
   cart: CartMap,
   product: Pick<Product, "id" | "stock"> & { tags?: string[] },
@@ -63,7 +167,7 @@ export function applyCartDelta(
   }
   const current = cart[product.id] ?? 0;
   const otherQty = Object.values(cart).reduce((n, q) => n + q, 0) - current;
-  const next = Math.min(product.stock, 10, 30 - otherQty, current + delta);
+  const next = Math.min(product.stock, MAX_PRODUCT_QTY, MAX_CART_QTY - otherQty, current + delta);
   const updated = { ...cart };
   if (next <= 0) delete updated[product.id];
   else updated[product.id] = next;
@@ -154,7 +258,7 @@ export function clearStoredOrderAttempt(ownerNamespace = "guest") {
 }
 
 export function isMockOnlyProduct(p: { tags?: string[] }): boolean {
-  return (p.tags ?? []).some((tag) => /^mock(-only)?$/i.test(tag.trim()));
+  return Array.isArray(p.tags) && p.tags.some((tag) => typeof tag === "string" && /^mock(-only)?$/i.test(tag.trim()));
 }
 
 export function formatMoney(lang: Lang, piasters: number): string {

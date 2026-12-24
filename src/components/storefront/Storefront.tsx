@@ -10,10 +10,16 @@ import { formatCountForLang } from "@/lib/format";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
+  applyLocalizedDocumentTitle,
+  filterAndSortCatalogProducts,
+  formatLocalizedDocumentTitle,
+  getMaxAddableQty,
   isMockOnlyProduct,
+  isSafeImageUrl,
   readStoredCart,
   writeStoredCart,
   type CartMap,
+  type CatalogSort,
   type Lang,
 } from "@/lib/store-client-state";
 import { resolveFulfillmentCopy, type FulfillmentCopyStatus } from "@/lib/store-fulfillment";
@@ -56,6 +62,10 @@ const copy = {
     itemsSuffix: "منتج",
     all: "الكل",
     search: "ابحث عن منتج…",
+    sortLabel: "ترتيب المنتجات",
+    sortDefault: "الترتيب الافتراضي",
+    sortAsc: "السعر: من الأقل للأعلى",
+    sortDesc: "السعر: من الأعلى للأقل",
     loading: "جاري التحميل…",
     error: "تعذر تحميل المنتجات. حاول مرة أخرى.",
     retry: "حاول مرة أخرى",
@@ -135,6 +145,10 @@ const copy = {
     itemsSuffix: "items",
     all: "All",
     search: "Search products…",
+    sortLabel: "Sort products",
+    sortDefault: "Default order",
+    sortAsc: "Price: Low to High",
+    sortDesc: "Price: High to Low",
     loading: "Loading…",
     error: "Unable to load the products. Please try again.",
     retry: "Try again",
@@ -193,7 +207,7 @@ const copy = {
     checkReceipt: "Check previous order",
     receiptMissing: "No confirmation found yet. You can retry using the same request.",
     reused: "This attempt number is already associated with different details.",
-    cod: "Cash on delivery",
+    cod: "Cash on pickup",
     pickup: "Store pickup",
     currency: "EGP",
   },
@@ -247,7 +261,7 @@ function Panel({
 function ProductImage({ product, label }: { product: Product; label: string }) {
   const [failed, setFailed] = useState(false);
   const src = product.imageUrl ?? product.imageUrls?.[0];
-  const safe = src && (/^https?:\/\//i.test(src) || /^\/img\//.test(src));
+  const safe = isSafeImageUrl(src);
   return (
     <div className={styles.imageBox}>
       {safe && !failed ? (
@@ -306,8 +320,10 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   const [loadError, setLoadError] = useState(false);
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<CatalogSort>("default");
   const [panel, setPanel] = useState<"detail" | null>(null);
   const [detail, setDetail] = useState<Product | null>(null);
+  const [detailQty, setDetailQty] = useState(1);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState(false);
   const [detailSlug, setDetailSlug] = useState("");
@@ -346,12 +362,16 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    const stopTitleSync = applyLocalizedDocumentTitle(
+      formatLocalizedDocumentTitle(mode === "shop" ? "shop" : "storefront", lang),
+    );
     if (ready) {
       try {
         localStorage.setItem("chocolana-language", lang);
       } catch {}
     }
-  }, [lang, ready]);
+    return stopTitleSync;
+  }, [lang, ready, mode]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -372,23 +392,21 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
 
   const products = catalog?.products ?? [];
   const hasDemoProducts = products.some(isDemoProduct);
-  const heroProduct = products.find((p) => Boolean(p.imageUrl || p.imageUrls[0]));
-  const heroImageSrc = heroProduct?.imageUrl || heroProduct?.imageUrls[0] || "/img/test-catalog/mulki-kunafa.jpg";
+  const heroProduct = products.find((p) => Boolean(p.imageUrl || p.imageUrls?.[0]));
+  const heroImageSrc = heroProduct?.imageUrl || heroProduct?.imageUrls?.[0] || "/img/test-catalog/mulki-kunafa.jpg";
   const heroImageIsDemo = !heroProduct || isDemoProduct(heroProduct);
   const selectedCategoryObj = catalog?.categories.find((c) => c.id === category) ?? null;
-  const results = products.filter(
-    (p) =>
-      (!category || p.categoryId === category) &&
-      (!search.trim() ||
-        [p.nameAr, p.nameEn, p.sku, ...(p.tags ?? [])].some((s) => s?.toLowerCase().includes(search.trim().toLowerCase()))),
-  );
+  const categoryNameMap = new Map((catalog?.categories ?? []).map((c) => [c.id, name(c)]));
+  const results = filterAndSortCatalogProducts(products, { categoryId: category, search, sort });
   const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
   const settings = catalog?.settings;
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : loadError || !settings ? "error" : "ready";
   const fulfillmentCopy = resolveFulfillmentCopy(lang, settingsStatus, settings);
+  const detailMaxAdd = detail ? getMaxAddableQty(cart, detail) : 0;
+  const selectedDetailQty = detailMaxAdd > 0 ? Math.min(Math.max(1, detailQty), detailMaxAdd) : 1;
 
-  function add(product: Product) {
-    const updated = applyCartDelta(cart, product, 1);
+  function add(product: Product, qty = 1) {
+    const updated = applyCartDelta(cart, product, qty);
     setCart(updated);
     writeStoredCart(updated);
     if (!isMockOnlyProduct(product)) {
@@ -400,6 +418,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
     const request = ++detailRequest.current;
     setPanel("detail");
     setDetail(null);
+    setDetailQty(1);
     setDetailSlug(slug);
     setDetailError(false);
     setDetailLoading(true);
@@ -476,19 +495,32 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                 {mode === "shop" ? <h1>{t.products}</h1> : <h2>{t.products}</h2>}
                 {!loading && !loadError && (
                   <span className={styles.countBadge}>
-                    {formatCountForLang(results.length, lang)} {t.itemsSuffix}
+                    {`${formatCountForLang(results.length, lang)} ${t.itemsSuffix}`}
                   </span>
                 )}
               </div>
             </div>
 
-            <label className={styles.search}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={(e) => setSearch(e.target.value)} />
-            </label>
+            <div className={styles.catalogControls}>
+              <label className={styles.search}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={(e) => setSearch(e.target.value)} />
+              </label>
+
+              <select
+                className={styles.sortSelect}
+                aria-label={t.sortLabel}
+                value={sort}
+                onChange={(e) => setSort(e.target.value as CatalogSort)}
+              >
+                <option value="default">{t.sortDefault}</option>
+                <option value="price-asc">{t.sortAsc}</option>
+                <option value="price-desc">{t.sortDesc}</option>
+              </select>
+            </div>
           </div>
 
           {catalog && (
@@ -555,10 +587,18 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                       </div>
                     </div>
                     <div className={styles.cardBody}>
+                      {categoryNameMap.get(p.categoryId) && (
+                        <p className={styles.cardCategory}>{categoryNameMap.get(p.categoryId)}</p>
+                      )}
                       <Link href={`/product/${encodeURIComponent(p.id)}`} className={styles.productName}>
                         {name(p)}
                       </Link>
-                      <div className={styles.priceRow}>
+                      {(lang === "ar" ? p.descriptionAr || p.descriptionEn : p.descriptionEn || p.descriptionAr)?.trim() && (
+                        <p className={styles.cardDesc}>
+                          {(lang === "ar" ? p.descriptionAr || p.descriptionEn : p.descriptionEn || p.descriptionAr).trim()}
+                        </p>
+                      )}
+                      <div className={styles.priceRow} style={{ marginTop: "auto" }}>
                         <div className={styles.priceGroup}>
                           <div className={styles.price}>
                             {money(p.pricePiasters)}
@@ -584,8 +624,8 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                       </div>
                       <button
                         className={`${styles.primary} ${styles.cardAddBtn}`}
-                        disabled={totalQty >= 30 || p.stock <= 0 || isMockOnlyProduct(p) || (cart[p.id] ?? 0) >= Math.min(p.stock, 10)}
-                        onClick={() => add(p)}
+                        disabled={getMaxAddableQty(cart, p) === 0}
+                        onClick={() => add(p, 1)}
                       >
                         {t.add}
                       </button>
@@ -639,10 +679,36 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                 <p>{lang === "ar" ? detail.descriptionAr : detail.descriptionEn}</p>
                 <strong className={styles.price}>{money(detail.pricePiasters)}</strong>
                 <p className={detail.stock > 0 ? styles.inStock : styles.soldout}>{detail.stock > 0 ? t.available : t.soldout}</p>
+                <div className={styles.detailQtyRow}>
+                  <span style={{ fontWeight: 700, fontSize: "0.92rem" }}>{t.qty}</span>
+                  <div className={styles.quantity}>
+                    <button
+                      type="button"
+                      aria-label={t.minus}
+                      disabled={detailMaxAdd <= 0 || selectedDetailQty <= 1}
+                      onClick={() => setDetailQty(Math.max(1, selectedDetailQty - 1))}
+                    >
+                      −
+                    </button>
+                    <span>{formatCountForLang(selectedDetailQty, lang)}</span>
+                    <button
+                      type="button"
+                      aria-label={t.plus}
+                      disabled={detailMaxAdd <= 0 || selectedDetailQty >= detailMaxAdd}
+                      onClick={() => setDetailQty(Math.min(detailMaxAdd, selectedDetailQty + 1))}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <p className={styles.detailLimitHint}>{t.quantityLimit}</p>
                 <button
                   className={styles.primary}
-                  disabled={totalQty >= 30 || detail.stock <= 0 || isMockOnlyProduct(detail) || (cart[detail.id] ?? 0) >= Math.min(detail.stock, 10)}
-                  onClick={() => add(detail)}
+                  disabled={detailMaxAdd <= 0}
+                  onClick={() => {
+                    add(detail, selectedDetailQty);
+                    setDetailQty(1);
+                  }}
                 >
                   {t.add}
                 </button>

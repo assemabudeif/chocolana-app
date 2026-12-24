@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { clientAuth } from "@/lib/firebase-client";
 import type { Category, Product, OrderLine, OrderStatus } from "@/lib/types";
+import { applyLocalizedDocumentTitle, formatLocalizedDocumentTitle } from "@/lib/store-client-state";
 import Link from "next/link";
 import "./admin.css";
 
@@ -62,7 +63,7 @@ export default function AdminPage(){
   const formatMoney=(n:number)=>new Intl.NumberFormat(lang==="ar"?"ar-EG":"en-EG",{style:"currency",currency:"EGP"}).format(n/100);
   const statusName=(status:OrderStatus)=>lang==="ar"?arStatus[status]:enStatus[status];
   useEffect(()=>{const saved=localStorage.getItem("chocolana-admin-language");if(saved==="ar"||saved==="en")setLang(saved);},[]);
-  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";},[lang]);
+  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("admin",lang));},[lang]);
   function switchLang(){const next=lang==="ar"?"en":"ar";setLang(next);localStorage.setItem("chocolana-admin-language",next);}
   const clear=useCallback(()=>{setAuthorized(false);setProducts([]);setCategories([]);setOrders([]);setSettings(null);setPd(newProduct());setCd(newCategory());setEditProduct(null);setEditCategory(null);setShowProduct(false);setShowCategory(false);setFilter("");setMessage("");},[]);
   const applySettings=useCallback((s:Settings)=>{setSettings(s);setFee(s.deliveryFeePiasters==null?"":(s.deliveryFeePiasters/100).toFixed(2));setOpen(s.orderingOpen);setPickup(s.pickupEnabled);},[]);

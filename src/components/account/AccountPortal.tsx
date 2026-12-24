@@ -48,6 +48,7 @@ import {
 } from "@/lib/account-client";
 import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
+import { applyLocalizedDocumentTitle, formatLocalizedDocumentTitle } from "@/lib/store-client-state";
 import {
   resolveAccountFulfillmentCopy,
   type FulfillmentCopyStatus,
@@ -432,6 +433,7 @@ export default function AccountPortal() {
     langRef.current = lang;
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    const stopTitleSync = applyLocalizedDocumentTitle(formatLocalizedDocumentTitle("account", lang));
     if (langReady) {
       try {
         localStorage.setItem("chocolana-language", lang);
@@ -439,6 +441,7 @@ export default function AccountPortal() {
         /* storage unavailable */
       }
     }
+    return stopTitleSync;
   }, [lang, langReady]);
 
   const resetSignedInState = useCallback(() => {

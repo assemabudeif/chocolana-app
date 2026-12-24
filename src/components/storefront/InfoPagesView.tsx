@@ -6,7 +6,14 @@ import SiteFooter from "@/components/shared/SiteFooter";
 import SiteHeader from "@/components/shared/SiteHeader";
 import StoreInfo from "@/components/storefront/StoreInfo";
 import { CHOCOLANA_OFFICIAL_FACEBOOK_URL } from "@/lib/site-links";
-import { readStoredCart, readStoredLang, writeStoredLang, type Lang } from "@/lib/store-client-state";
+import {
+  applyLocalizedDocumentTitle,
+  formatLocalizedDocumentTitle,
+  readStoredCart,
+  readStoredLang,
+  writeStoredLang,
+  type Lang,
+} from "@/lib/store-client-state";
 import { resolveFulfillmentCopy, type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
 import styles from "./RouteShell.module.css";
 
@@ -34,7 +41,8 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     writeStoredLang(lang);
-  }, [lang]);
+    return applyLocalizedDocumentTitle(formatLocalizedDocumentTitle(page, lang));
+  }, [lang, page]);
 
   const fulfillmentCopy = resolveFulfillmentCopy(lang, status, settings);
 
@@ -87,9 +95,12 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
                 ? "شيكولانا — قصر السعادة متجر شوكولاتة وسناكس وحلوى وقهوة وهدايا في ملوي، محافظة المنيا. تقدر تتصفح التشكيلة المتاحة بالعربي والإنجليزي وتعمل حساب تحفظ فيه عناوينك وتتابع طلباتك."
                 : "Chocolana — Palace of Happiness is a chocolate, snacks, sweets, coffee, and gifts shop in Mallawi, Minya. You can browse in Arabic or English, save your addresses, and track your orders."}
             </p>
-            <p className={styles.notice} style={{ marginBottom: 18 }}>
-              {fulfillmentCopy.faqFulfillmentAnswer}
-            </p>
+            <div className={styles.notice} style={{ marginBottom: 18 }}>
+              <h2 style={{ fontSize: "1.08rem", margin: "0 0 6px" }}>
+                {lang === "ar" ? "الاستلام والدفع حاليًا" : "Pickup & Payment Availability"}
+              </h2>
+              <p style={{ margin: 0 }}>{fulfillmentCopy.faqFulfillmentAnswer}</p>
+            </div>
             <div className={styles.actions}>
               <Link href="/shop" className={styles.primaryBtn}>
                 {lang === "ar" ? "اتفرج على التشكيلة" : "Browse collection"}
