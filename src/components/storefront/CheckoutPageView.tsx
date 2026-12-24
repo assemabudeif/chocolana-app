@@ -527,7 +527,7 @@ export default function CheckoutPageView() {
         void loadCatalog();
       }
       if (!(err instanceof OrderRequestError) || err.status >= 500 || err.code === "IDEMPOTENCY_KEY_REUSED") {
-        if (await recoverPreviousOrder(submitEpoch)) return;
+        if ((await recoverPreviousOrder(submitEpoch)) === "found") return;
       }
       if (submitEpoch !== authEpochRef.current) return;
       if (err instanceof OrderRequestError && err.status >= 400 && err.status < 500 && err.code !== "IDEMPOTENCY_KEY_REUSED" && err.code !== "UNAUTHORIZED") {
