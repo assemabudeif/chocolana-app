@@ -314,13 +314,13 @@ export default function CategoryView({ id }: { id: string }) {
                       isDemoItem: isDemoProduct(p),
                     });
                     return (
-                      <article key={p.id} className={styles.card} style={{ padding: 16, display: "grid", gap: 10 }}>
+                      <article key={p.id} className={styles.card} style={{ display: "grid", gap: 8 }}>
                         <Link href={`/product/${encodeURIComponent(p.id)}`} className={styles.mediaFrame}>
                           <CategoryProductThumb src={p.imageUrl || p.imageUrls?.[0]} alt={pName} />
                         </Link>
                         {p.stock <= 0 && (
                           <div className={styles.badges}>
-                            <span className={styles.soldPill}>{t.soldout}</span>
+                            <span className={styles.soldPill}>{lang === "ar" ? "غير متاح" : "Unavailable"}</span>
                           </div>
                         )}
                         {activeCategoryName && <p className={styles.cardCategory}>{cleanStorefrontText(activeCategoryName) || activeCategoryName}</p>}

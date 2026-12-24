@@ -197,19 +197,100 @@ describe("SiteFooter", () => {
     expect(htmlEn).toContain(CHOCOLANA_STORE_CONTACT.telHref);
     expect(htmlEn).toContain(CHOCOLANA_STORE_CONTACT.phoneDisplay);
     expect(htmlEn).toContain('aria-current="page"');
-    expect(htmlEn).toContain("Browse &amp; order");
+    expect(htmlEn).not.toContain("Browse &amp; order");
 
-    const faqAr = renderToStaticMarkup(createElement(StoreInfo, { lang: "ar", status: "ready", settings: null }));
-    const faqEn = renderToStaticMarkup(createElement(StoreInfo, { lang: "en", status: "ready", settings: null }));
+    const closedFooterWithWa = renderToStaticMarkup(
+      createElement(SiteFooter, {
+        lang: "ar",
+        currentRoute: "storefront",
+        settingsStatus: "ready",
+        settings: {
+          orderingOpen: false,
+          deliveryFeePiasters: null,
+          pickupEnabled: true,
+          demoMode: true,
+          whatsappPhone: "201039033094",
+        },
+      }),
+    );
+    expect(closedFooterWithWa).not.toContain("اطلب الآن");
+    expect(closedFooterWithWa).toContain("اسأل عن التوفر عبر واتساب");
+    expect(closedFooterWithWa).toContain("https://wa.me/201039033094");
+
+    const closedNoPhoneEn = renderToStaticMarkup(
+      createElement(SiteFooter, {
+        lang: "en",
+        currentRoute: "account",
+        settingsStatus: "ready",
+        settings: {
+          orderingOpen: false,
+          deliveryFeePiasters: null,
+          pickupEnabled: false,
+          demoMode: true,
+          whatsappPhone: null,
+        },
+      }),
+    );
+    expect(closedNoPhoneEn).not.toContain("Browse &amp; order");
+    expect(closedNoPhoneEn).not.toContain("wa.me/");
+
+    const liveFooterEn = renderToStaticMarkup(
+      createElement(SiteFooter, {
+        lang: "en",
+        currentRoute: "account",
+        settingsStatus: "ready",
+        settings: {
+          orderingOpen: true,
+          deliveryFeePiasters: null,
+          pickupEnabled: true,
+          demoMode: false,
+          whatsappPhone: "201039033094",
+        },
+      }),
+    );
+    expect(liveFooterEn).toContain("Browse &amp; order");
+
+    const faqAr = renderToStaticMarkup(
+      createElement(StoreInfo, {
+        lang: "ar",
+        status: "ready",
+        settings: {
+          orderingOpen: false,
+          deliveryFeePiasters: null,
+          pickupEnabled: true,
+          demoMode: true,
+          whatsappPhone: "201039033094",
+        },
+      }),
+    );
+    const faqEn = renderToStaticMarkup(
+      createElement(StoreInfo, {
+        lang: "en",
+        status: "ready",
+        settings: {
+          orderingOpen: false,
+          deliveryFeePiasters: null,
+          pickupEnabled: true,
+          demoMode: true,
+          whatsappPhone: "201039033094",
+        },
+      }),
+    );
     expect(faqAr).toContain(CHOCOLANA_STORE_CONTACT.addressAr);
     expect(faqAr).toContain(CHOCOLANA_STORE_CONTACT.telHref);
     expect(faqAr).toContain("ليه شيكولانا؟");
     expect(faqAr).toContain("التواصل والزيارة");
+    expect(faqAr).toContain("للاستفسار عن التوفر");
+    expect(faqAr).toContain("تواصل عبر واتساب");
+    expect(faqAr).not.toContain("حالة الطلبات");
     expect(faqAr).not.toContain("تجريبي");
     expect(faqEn).toContain(CHOCOLANA_STORE_CONTACT.addressEn);
     expect(faqEn).toContain(CHOCOLANA_STORE_CONTACT.telHref);
     expect(faqEn).toContain("Why Chocolana?");
     expect(faqEn).toContain("Visit &amp; Contact");
+    expect(faqEn).toContain("Availability enquiries");
+    expect(faqEn).toContain("Message us on WhatsApp");
+    expect(faqEn).not.toContain("Order status");
     expect(faqEn).not.toContain("Demo");
 
     const graph = organizationGraph()["@graph"];
@@ -478,5 +559,17 @@ describe("resolveCatalogInquiryState", () => {
     expect(liveProduct.isInquiryOnly).toBe(false);
     expect(liveProduct.hidePrice).toBe(false);
     expect(liveProduct.whatsappUrl).toBeNull();
+
+    // Demo products must stay non-purchasable even when demoMode === false and orderingOpen === true (#746/#747)
+    const demoWhenLive = resolveCatalogInquiryState({
+      lang: "ar",
+      status: "ready",
+      settings: { orderingOpen: true, deliveryFeePiasters: null, pickupEnabled: true, whatsappPhone: "201039033094", demoMode: false },
+      productName: "منتج عرض",
+      isDemoItem: true,
+    });
+    expect(demoWhenLive.isInquiryOnly).toBe(true);
+    expect(demoWhenLive.hidePrice).toBe(true);
+    expect(demoWhenLive.whatsappUrl).toContain("wa.me/201039033094");
   });
 });

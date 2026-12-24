@@ -12,8 +12,10 @@ import {
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
+import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyLocalizedDocumentTitle,
+  cleanStorefrontText,
   clearStoredOrderAttempt,
   formatLocalizedDocumentTitle,
   formatMoney,
@@ -31,7 +33,11 @@ import {
   type Lang,
   type OrderAttempt,
 } from "@/lib/store-client-state";
-import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import {
+  resolveCatalogInquiryState,
+  type FulfillmentCopyStatus,
+  type StoreFulfillmentSettings,
+} from "@/lib/store-fulfillment";
 import type { Fulfillment, Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
 
@@ -352,6 +358,24 @@ export default function CheckoutPageView() {
     totalQty > 30 ||
     lines.some((l) => !l.product || isMockOnlyProduct(l.product) || l.product.stock < l.qty || l.qty < 1 || l.qty > 10);
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : !settings ? "error" : "ready";
+  const hasDemoLine = lines.some((l) => (l.product ? isDemoProduct(l.product) : false));
+  const cartProductNames = lines
+    .map((l) =>
+      l.product
+        ? cleanStorefrontText(lang === "ar" ? l.product.nameAr || l.product.nameEn : l.product.nameEn || l.product.nameAr) ||
+          (lang === "ar" ? l.product.nameAr : l.product.nameEn)
+        : l.id,
+    )
+    .filter(Boolean)
+    .join(lang === "ar" ? "، " : ", ");
+  const inquiryState = resolveCatalogInquiryState({
+    lang,
+    status: settingsStatus,
+    settings,
+    productName: cartProductNames || (lang === "ar" ? "منتجات التشكيلة" : "collection items"),
+    isDemoItem: hasDemoLine,
+  });
+  const isCheckoutBlockedByInquiry = !orderingAvailable || inquiryState.isInquiryOnly;
   const activeUser = flags.customerAccounts ? user : null;
   const usingSavedAddressCheck = Boolean(activeUser);
 
@@ -664,7 +688,7 @@ export default function CheckoutPageView() {
           <section className={styles.card}>
             <h1 className={styles.title}>{t.title}</h1>
 
-            {orderingAvailable && settings?.demoMode !== false && (
+            {orderingAvailable && !inquiryState.isInquiryOnly && settings?.demoMode !== false && (
               <p className={styles.notice} role="note" style={{ marginBottom: 14 }}>
                 {t.demoCheckoutNotice}
               </p>
@@ -715,8 +739,23 @@ export default function CheckoutPageView() {
 
             {loading ? (
               <p role="status">{t.loading}</p>
-            ) : !orderingAvailable ? (
-              <p className={styles.alert}>{t.closed}</p>
+            ) : isCheckoutBlockedByInquiry ? (
+              <div className={styles.rowCard}>
+                <div>
+                  <p className={styles.notice} style={{ margin: 0 }}>{inquiryState.priceNote}</p>
+                  {!orderingAvailable && <p className={styles.desc} style={{ margin: "6px 0 0" }}>{t.closed}</p>}
+                </div>
+                {inquiryState.whatsappUrl && (
+                  <a
+                    href={inquiryState.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.primaryBtn}
+                  >
+                    {inquiryState.buttonLabel}
+                  </a>
+                )}
+              </div>
             ) : !totalQty ? (
               <div className={styles.empty}>
                 <p>{t.emptyCart}</p>

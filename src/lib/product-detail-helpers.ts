@@ -120,13 +120,13 @@ export type ProductFulfillmentSection = {
   pickupAddress: string;
   phoneDisplay: string;
   phoneHref: string;
-  paymentLabel: string;
+  paymentLabel: string | null;
   deliveryLabel: string | null;
 };
 
 /**
- * Resolves the PDP fulfillment & payment section copy (#662/#663/#664).
- * Uses neutral "Pickup & payment" unless delivery is active AND demoMode === false.
+ * Resolves the PDP fulfillment & payment section copy (#662/#663/#664/#750/#751).
+ * Suppresses pickup, payment, and delivery claims whenever ordering or fulfillment services are disabled (PL-08).
  */
 export function resolveProductFulfillmentSection(
   lang: Lang,
@@ -134,12 +134,28 @@ export function resolveProductFulfillmentSection(
   settings: StoreFulfillmentSettings | null | undefined,
 ): ProductFulfillmentSection {
   const isLiveMode = settings?.demoMode === false;
+  const orderingOpen = status === "ready" && Boolean(settings?.orderingOpen);
   const deliveryFee =
     settings?.deliveryFeePiasters !== null && settings?.deliveryFeePiasters !== undefined
       ? settings.deliveryFeePiasters
       : null;
-  const showDeliveryDetails = Boolean(isLiveMode && deliveryFee !== null);
+  const deliveryEnabled = orderingOpen && deliveryFee !== null;
+  const pickupEnabled = orderingOpen && Boolean(settings?.pickupEnabled);
   const resolved = resolveFulfillmentCopy(lang, status, settings);
+
+  if (!orderingOpen || (!deliveryEnabled && !pickupEnabled)) {
+    return {
+      heading: lang === "ar" ? "الطلب والاستفسار" : "Ordering & enquiries",
+      fulfillmentNote: resolved.faqFulfillmentAnswer,
+      pickupAddress: lang === "ar" ? CHOCOLANA_STORE_CONTACT.addressAr : CHOCOLANA_STORE_CONTACT.addressEn,
+      phoneDisplay: CHOCOLANA_STORE_CONTACT.phoneDisplay,
+      phoneHref: CHOCOLANA_STORE_CONTACT.telHref,
+      paymentLabel: null,
+      deliveryLabel: null,
+    };
+  }
+
+  const showDeliveryDetails = Boolean(isLiveMode && deliveryFee !== null);
 
   const city =
     lang === "ar"

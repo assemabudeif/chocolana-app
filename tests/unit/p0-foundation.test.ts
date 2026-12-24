@@ -1018,7 +1018,7 @@ describe("P0 WhatsApp & backup script configuration", () => {
       demoMode: true,
     });
     expect(demoFulfillmentAr.faqFulfillmentAnswer).toBe(
-      "خيارات الطلب والاستلام بتظهر هنا حسب حالة المتجر الحالية.",
+      "للاستفسار عن الاستلام، تواصل معنا عبر واتساب وهنأكد لك المتاح حاليًا قبل أي طلب.",
     );
     expect(demoFulfillmentAr.footerBadge).not.toContain("استلام");
     expect(demoFulfillmentAr.footerBadge).not.toContain("توصيل");
@@ -1030,7 +1030,7 @@ describe("P0 WhatsApp & backup script configuration", () => {
       demoMode: true,
     });
     expect(demoFulfillmentEn.faqFulfillmentAnswer).toBe(
-      "Order and pickup options are shown here based on current store status.",
+      "For pickup enquiries, message us on WhatsApp and we'll confirm what's currently available before you order.",
     );
     expect(demoFulfillmentEn.footerBadge.toLowerCase()).not.toContain("delivery");
     expect(demoFulfillmentEn.footerBadge.toLowerCase()).not.toContain("pickup");

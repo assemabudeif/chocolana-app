@@ -39,6 +39,7 @@ const footerCopy = {
     account: "حسابي",
     cart: "السلة",
     browseOrder: "اطلب الآن",
+    askWhatsapp: "اسأل عن التوفر عبر واتساب",
     languageSwitch: "Switch to English",
     officialHeading: "صفحات شيكولانا",
     officialNavLabel: "صفحات شيكولانا الرسمية",
@@ -63,6 +64,7 @@ const footerCopy = {
     account: "My account",
     cart: "Cart",
     browseOrder: "Browse & order",
+    askWhatsapp: "Ask about availability on WhatsApp",
     languageSwitch: "التبديل إلى العربية",
     officialHeading: "Official Pages",
     officialNavLabel: "Official Chocolana pages",
@@ -99,6 +101,10 @@ export default function SiteFooter({
   const t = footerCopy[lang];
   const dynamicCopy = resolveFulfillmentCopy(lang, settingsStatus, settings);
   const showAccounts = flags ? flags.customerAccounts : true;
+  const isOrderingOpen =
+    settingsStatus === "ready" && Boolean(settings?.orderingOpen) && settings?.demoMode === false;
+  const whatsappPhone = settings?.whatsappPhone?.trim() || null;
+  const whatsappHref = whatsappPhone ? `https://wa.me/${encodeURIComponent(whatsappPhone)}` : null;
 
   return (
     <footer className={styles.footer} aria-label={t.bottomBrand}>
@@ -146,16 +152,24 @@ export default function SiteFooter({
                   </Link>
                 </li>
               )}
-              <li>
-                {onOpenCart ? (
+              {onOpenCart ? (
+                <li>
                   <button type="button" className={styles.inlineBtn} onClick={onOpenCart}>
                     <span>{t.cart}</span>
                     <span className={styles.countPill}>{formatCountForLang(cartCount, lang)}</span>
                   </button>
-                ) : (
+                </li>
+              ) : isOrderingOpen ? (
+                <li>
                   <Link href="/#catalog">{t.browseOrder}</Link>
-                )}
-              </li>
+                </li>
+              ) : whatsappHref ? (
+                <li>
+                  <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                    {t.askWhatsapp} ↗
+                  </a>
+                </li>
+              ) : null}
               {onToggleLanguage && (
                 <li>
                   <button type="button" className={styles.inlineBtn} onClick={onToggleLanguage}>

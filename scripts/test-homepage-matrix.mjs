@@ -94,9 +94,9 @@ const products = [
     active: true,
   },
   {
-    id: "seed-test-4",
+    id: "live-prod-1",
     sku: "T4",
-    slug: "seed-test-4",
+    slug: "live-prod-1",
     categoryId: "cat-4",
     pricePiasters: 8500,
     compareAtPiasters: null,
@@ -242,16 +242,34 @@ try {
     if (lang === "ar") {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(base, { waitUntil: "networkidle" });
-      const firstCard = page.locator("main section#catalog article").first();
-      await firstCard.locator("button[aria-pressed]").click();
+      const demoCard = page.locator("main section#catalog article").filter({ has: page.locator('a[href="/product/seed-test-1"]') });
+      await demoCard.locator("button[aria-pressed]").click();
       assert.equal(new URL(page.url()).pathname, "/");
-      const imgBox = await firstCard.locator("img").boundingBox();
+      const contactSectionText = await page.locator("section#contact-visit").innerText();
+      assert(contactSectionText.includes("للاستفسار عن التوفر"), `Expected contact availability label, got: ${contactSectionText}`);
+      assert(contactSectionText.includes("تواصل عبر واتساب"), `Expected contact WhatsApp button, got: ${contactSectionText}`);
+      assert(!contactSectionText.includes("حالة الطلبات"), `Order status leaked in contact section: ${contactSectionText}`);
+      const imgBox = await demoCard.locator("img").boundingBox();
       assert(imgBox, "Card image boundingBox missing");
       await page.mouse.click(imgBox.x + imgBox.width / 2, imgBox.y + imgBox.height / 2);
       await page.waitForURL("**/product/seed-test-1");
       await page.getByText("السعر والتوفر عند الاستفسار", { exact: true }).first().waitFor();
       assert.equal(await page.getByRole("button", { name: /أضف للسلة/ }).count(), 0);
       assert.equal(await page.locator('a[href^="https://wa.me/201039033094?text="]').count() >= 1, true);
+      const pdpText = await page.locator("main").innerText();
+      assert(!/المتبقي:/.test(pdpText), "Stock count leaked on inquiry PDP");
+      assert(!/الاستلام والدفع/.test(pdpText), "Pickup & payment heading leaked when ordering is closed");
+      assert(pdpText.includes("للاستفسار عن التوفر"), "Missing Availability enquiries heading on inquiry PDP");
+      const pdpFooterText = await page.locator("footer").innerText();
+      assert(!pdpFooterText.includes("اطلب الآن"), "Footer leaked order CTA when ordering closed");
+      assert(pdpFooterText.includes("اسأل عن التوفر عبر واتساب"), "Footer missing WhatsApp CTA when closed");
+      const pdpTitle = await page.title();
+      assert(!/تجريبي|demo/i.test(pdpTitle), `PDP title leaked demo marker: ${pdpTitle}`);
+      await page.goto(`${base}/contact`, { waitUntil: "networkidle" });
+      await page.getByText("للاستفسار عن التوفر", { exact: false }).waitFor();
+      assert.equal(await page.locator('main a[href="https://wa.me/201039033094"]').count(), 1);
+      await page.goto(`${base}/checkout`, { waitUntil: "networkidle" });
+      assert.equal(await page.getByText(/المتجر في مرحلة التجهيز/).count(), 0, "Demo banner leaked on closed checkout");
     }
 
     await ctx.close();
@@ -266,10 +284,14 @@ try {
     await page.goto(base, { waitUntil: "networkidle" });
     await page.locator("main section#catalog article").first().waitFor();
     assert.equal(await page.locator('main section#catalog article a[href^="https://wa.me/"]').count(), 0);
+    assert.equal(await page.locator('main section#contact-visit a[href^="https://wa.me/"]').count(), 0);
     await ctx.close();
   }
 
-  // Phase 3: Live non-demo catalog (orderingOpen: true, demoMode: false, normal product) shows Add pill + icon-only on 320px
+  // Phase 3: Live non-demo catalog (orderingOpen: true, demoMode: false):
+  // - Non-demo item shows Add pill + icon-only on 320px
+  // - Demo item remains inquiry-only even with demoMode: false
+  // - /checkout blocks demo item with inquiry note + WhatsApp button and NO total/submit (#746/#747)
   await db.collection("settings").doc("store").set({
     orderingOpen: true,
     pickupEnabled: true,
@@ -296,6 +318,15 @@ try {
     assert.equal(liveMetrics.hasPrice, true, "Expected real price on live non-demo product");
     assert(liveMetrics.btnHeight >= 40 - 0.5);
     assert.equal(liveMetrics.spanDisplay, "none", "Expected icon-only Add button at 320px");
+
+    const demoCardWhenLive = page.locator("main section#catalog article").filter({ has: page.locator('a[href="/product/seed-test-1"]') });
+    assert.equal(await demoCardWhenLive.locator('a[href^="https://wa.me/201039033094?text="]').count(), 1);
+
+    await page.evaluate(() => localStorage.setItem("chocolana-cart", JSON.stringify({ "seed-test-1": 1 })));
+    await page.goto(`${base}/checkout`, { waitUntil: "networkidle" });
+    await page.getByText("السعر والتوفر عند الاستفسار", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /تأكيد الطلب|Confirm order/ }).count(), 0);
+    assert.equal(await page.locator('main a[href^="https://wa.me/201039033094?text="]').count(), 1);
     await ctx.close();
   }
   assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join("; ")}`);

@@ -255,6 +255,27 @@ describe("Product detail helpers and demoMode badge precedence", () => {
     });
     expect(liveDelivery.heading).toBe("Pickup, delivery & payment");
     expect(liveDelivery.deliveryLabel).toContain("Mallawi");
+
+    const closedStore = resolveProductFulfillmentSection("en", "ready", {
+      orderingOpen: false,
+      pickupEnabled: true,
+      deliveryFeePiasters: 2500,
+      deliveryCityAr: "ملوي",
+      deliveryCityEn: "Mallawi",
+      demoMode: true,
+    });
+    expect(closedStore.heading).toBe("Ordering & enquiries");
+    expect(closedStore.paymentLabel).toBeNull();
+    expect(closedStore.deliveryLabel).toBeNull();
+
+    const closedStoreAr = resolveProductFulfillmentSection("ar", "ready", {
+      orderingOpen: false,
+      pickupEnabled: false,
+      deliveryFeePiasters: null,
+      demoMode: false,
+    });
+    expect(closedStoreAr.heading).toBe("الطلب والاستفسار");
+    expect(closedStoreAr.paymentLabel).toBeNull();
   });
 
   it("selects up to 4 active same-category non-mock related products", () => {

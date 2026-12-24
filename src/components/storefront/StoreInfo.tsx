@@ -35,8 +35,11 @@ const info = {
     visitLead: "العنوان ووسائل التواصل المعتمدة للمتجر في ملوي.",
     addressLabel: "العنوان",
     statusLabel: "حالة الطلبات",
+    inquiryLabel: "للاستفسار عن التوفر",
     callLabel: "اتصال",
     whatsappLabel: "واتساب",
+    whatsappActionLabel: "تواصل عبر واتساب",
+    callStoreFallback: "اتصل بالمتجر مباشرة",
     facebookLabel: "فيسبوك",
     faq: "أسئلة شائعة عن شيكولانا",
     subtitle: "معلومات واضحة عن المتجر والطلب قبل ما تبدأ التسوق.",
@@ -74,8 +77,11 @@ const info = {
     visitLead: "Verified address and direct contact channels for the store in Mallawi.",
     addressLabel: "Address",
     statusLabel: "Order status",
+    inquiryLabel: "Availability enquiries",
     callLabel: "Call store",
     whatsappLabel: "WhatsApp",
+    whatsappActionLabel: "Message us on WhatsApp",
+    callStoreFallback: "Call the store directly",
     facebookLabel: "Facebook",
     faq: "Frequently asked questions about Chocolana",
     subtitle: "Helpful store and ordering information before you shop.",
@@ -96,6 +102,7 @@ export default function StoreInfo({lang,status,settings,faqOnly=false}:{
   const fulfillmentCopy=resolveFulfillmentCopy(lang,status,settings);
   const addressText=lang==="ar"?CHOCOLANA_STORE_CONTACT.addressAr:CHOCOLANA_STORE_CONTACT.addressEn;
   const whatsappPhone=settings?.whatsappPhone?.trim()||null;
+  const isOrderingOpen=status==="ready"&&Boolean(settings?.orderingOpen)&&settings?.demoMode===false;
 
   return (
     <div className={styles.sections} lang={lang}>
@@ -131,7 +138,16 @@ export default function StoreInfo({lang,status,settings,faqOnly=false}:{
                   <p className={styles.addressValue}>{addressText}</p>
                 </div>
                 <p className={styles.statusPill}>
-                  <strong>{t.statusLabel}:</strong> {fulfillmentCopy.footerBadge}
+                  {isOrderingOpen ? (
+                    <>
+                      <strong>{t.statusLabel}:</strong> {fulfillmentCopy.footerBadge}
+                    </>
+                  ) : (
+                    <>
+                      <strong>{t.inquiryLabel}:</strong>{" "}
+                      {whatsappPhone ? t.whatsappActionLabel : t.callStoreFallback}
+                    </>
+                  )}
                 </p>
               </div>
               <div className={styles.visitActions}>
@@ -146,7 +162,7 @@ export default function StoreInfo({lang,status,settings,faqOnly=false}:{
                     rel="noopener noreferrer"
                     className={styles.contactBtnSecondary}
                   >
-                    {t.whatsappLabel} ↗
+                    {isOrderingOpen ? t.whatsappLabel : t.whatsappActionLabel} ↗
                   </a>
                 )}
                 <a

@@ -134,7 +134,7 @@ export function resolveFulfillmentCopy(
           footerSummary: storeDescAr,
           footerBadge: `شيكولانا — ${cityAr}`,
           footerFulfillmentLinkLabel: "معلومات الطلب",
-          faqFulfillmentAnswer: "خيارات الطلب والاستلام بتظهر هنا حسب حالة المتجر الحالية.",
+          faqFulfillmentAnswer: "للاستفسار عن الاستلام، تواصل معنا عبر واتساب وهنأكد لك المتاح حاليًا قبل أي طلب.",
         }
       : {
           heroText: `Explore Chocolana in ${areaEn} — chocolate, snacks, sweets, coffee, and gifts.`,
@@ -146,7 +146,7 @@ export function resolveFulfillmentCopy(
           footerSummary: storeDescEn,
           footerBadge: `Chocolana — ${cityEn}`,
           footerFulfillmentLinkLabel: "Order info",
-          faqFulfillmentAnswer: "Order and pickup options are shown here based on current store status.",
+          faqFulfillmentAnswer: "For pickup enquiries, message us on WhatsApp and we'll confirm what's currently available before you order.",
         };
   }
 
@@ -319,9 +319,9 @@ export interface CatalogInquiryState {
 }
 
 /**
- * Resolves exact Muse/CTO inquiry copy and WhatsApp link (#731/#733/#735).
- * Returns live purchase mode only when settings are ready, orderingOpen is true,
- * and the product is not an unconfirmed demo item while demoMode is enabled.
+ * Resolves exact Muse/CTO inquiry copy and WhatsApp link (#731/#733/#735/#746/#747).
+ * Demo/test items are never directly purchasable in UI even when demoMode is false,
+ * matching server 409 rejection in src/lib/orders.ts.
  */
 export function resolveCatalogInquiryState(
   options: {
@@ -341,7 +341,7 @@ export function resolveCatalogInquiryState(
   const isLiveOrderable =
     status === "ready" &&
     Boolean(settings?.orderingOpen) &&
-    !(settings?.demoMode !== false && isDemoItem);
+    !isDemoItem;
 
   if (isLiveOrderable) {
     return {
@@ -355,10 +355,13 @@ export function resolveCatalogInquiryState(
 
   const rawPhone = typeof settings?.whatsappPhone === "string" ? settings.whatsappPhone.trim() : "";
   const cleanName = productName.trim();
-  const message =
-    lang === "ar"
+  const message = cleanName
+    ? lang === "ar"
       ? `أهلًا شيكولانا، حابب أستفسر عن توفر وسعر «${cleanName}». هل هو متاح حاليًا؟`
-      : `Hi Chocolana, I'd like to ask about the availability and current price of “${cleanName}”. Is it currently available?`;
+      : `Hi Chocolana, I'd like to ask about the availability and current price of “${cleanName}”. Is it currently available?`
+    : lang === "ar"
+      ? "أهلًا شيكولانا، حابب أستفسر عن المنتجات المتوفرة والأسعار الحالية."
+      : "Hi Chocolana, I'd like to ask about currently available products and prices.";
 
   const whatsappUrl = rawPhone
     ? `https://wa.me/${encodeURIComponent(rawPhone)}?text=${encodeURIComponent(message)}`

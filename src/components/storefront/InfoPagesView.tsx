@@ -52,6 +52,9 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
   }, [lang, page]);
 
   const fulfillmentCopy = resolveFulfillmentCopy(lang, status, settings);
+  const whatsappPhone = settings?.whatsappPhone?.trim() || null;
+  const whatsappHref = whatsappPhone ? `https://wa.me/${encodeURIComponent(whatsappPhone)}` : null;
+  const isOrderingOpen = status === "ready" && Boolean(settings?.orderingOpen) && settings?.demoMode === false;
 
   return (
     <div className={styles.page} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
@@ -80,11 +83,30 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
                 <strong>{lang === "ar" ? "العنوان:" : "Address:"}</strong>{" "}
                 {lang === "ar" ? CHOCOLANA_STORE_CONTACT.addressAr : CHOCOLANA_STORE_CONTACT.addressEn}
               </p>
-              <p style={{ margin: 0 }}>
+              <p style={{ margin: "0 0 8px" }}>
                 <strong>{lang === "ar" ? "رقم التواصل:" : "Phone:"}</strong>{" "}
                 <a href={CHOCOLANA_STORE_CONTACT.telHref} dir="ltr" style={{ fontWeight: 700, textDecoration: "underline" }}>
                   {CHOCOLANA_STORE_CONTACT.phoneDisplay}
                 </a>
+              </p>
+              <p style={{ margin: 0 }}>
+                {isOrderingOpen ? (
+                  <>
+                    <strong>{lang === "ar" ? "حالة الطلبات:" : "Order status:"}</strong>{" "}
+                    {fulfillmentCopy.footerBadge}
+                  </>
+                ) : (
+                  <>
+                    <strong>{lang === "ar" ? "للاستفسار عن التوفر:" : "Availability enquiries:"}</strong>{" "}
+                    {whatsappHref
+                      ? lang === "ar"
+                        ? "تواصل عبر واتساب"
+                        : "Message us on WhatsApp"
+                      : lang === "ar"
+                        ? "اتصل بالمتجر مباشرة"
+                        : "Call the store directly"}
+                  </>
+                )}
               </p>
             </div>
             <div className={styles.actions}>
@@ -95,6 +117,16 @@ export default function InfoPagesView({ page }: { page: "about" | "contact" | "f
                 {lang === "ar" ? "اتصل:" : "Call"}{" "}
                 <span dir="ltr">{CHOCOLANA_STORE_CONTACT.phoneDisplay}</span>
               </a>
+              {whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.secondaryBtn}
+                >
+                  {lang === "ar" ? "تواصل عبر واتساب ↗" : "Message us on WhatsApp ↗"}
+                </a>
+              )}
               <a
                 href={CHOCOLANA_OFFICIAL_FACEBOOK_URL}
                 target="_blank"

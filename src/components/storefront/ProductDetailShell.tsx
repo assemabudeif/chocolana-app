@@ -446,10 +446,20 @@ export default function ProductDetailShell({ id }: { id: string }) {
               </div>
 
               <div>
-                <div className={styles.badges}>
-                  <span className={stockBadgeClass(badges.stockTone)}>{badges.stockLabel}</span>
-                  {badges.discountLabel && <span className={styles.salePill}>{badges.discountLabel}</span>}
-                </div>
+                {(!inquiry.isInquiryOnly || badges.stockTone === "soldout") && (
+                  <div className={styles.badges}>
+                    <span className={stockBadgeClass(badges.stockTone)}>
+                      {inquiry.isInquiryOnly
+                        ? lang === "ar"
+                          ? "غير متاح"
+                          : "Unavailable"
+                        : badges.stockLabel}
+                    </span>
+                    {!inquiry.isInquiryOnly && badges.discountLabel && (
+                      <span className={styles.salePill}>{badges.discountLabel}</span>
+                    )}
+                  </div>
+                )}
 
                 <h1 className={styles.title}>{title}</h1>
                 {inquiry.isInquiryOnly ? (
@@ -548,18 +558,31 @@ export default function ProductDetailShell({ id }: { id: string }) {
                   </div>
                 )}
 
-                <div className={styles.fulfillmentCard}>
-                  <h2 className={styles.sectionHeading} style={{ marginBottom: 2 }}>
-                    {fulfillmentSection.heading}
-                  </h2>
-                  <p>{fulfillmentSection.fulfillmentNote}</p>
-                  <p>{fulfillmentSection.pickupAddress}</p>
-                  {fulfillmentSection.deliveryLabel && <p>{fulfillmentSection.deliveryLabel}</p>}
-                  <p>{fulfillmentSection.paymentLabel}</p>
-                  <a href={fulfillmentSection.phoneHref} dir="ltr">
-                    {fulfillmentSection.phoneDisplay}
-                  </a>
-                </div>
+                {!inquiry.isInquiryOnly ? (
+                  <div className={styles.fulfillmentCard}>
+                    <h2 className={styles.sectionHeading} style={{ marginBottom: 2 }}>
+                      {fulfillmentSection.heading}
+                    </h2>
+                    <p>{fulfillmentSection.fulfillmentNote}</p>
+                    <p>{fulfillmentSection.pickupAddress}</p>
+                    {fulfillmentSection.deliveryLabel && <p>{fulfillmentSection.deliveryLabel}</p>}
+                    {fulfillmentSection.paymentLabel && <p>{fulfillmentSection.paymentLabel}</p>}
+                    <a href={fulfillmentSection.phoneHref} dir="ltr">
+                      {fulfillmentSection.phoneDisplay}
+                    </a>
+                  </div>
+                ) : (
+                  <div className={styles.fulfillmentCard}>
+                    <h2 className={styles.sectionHeading} style={{ marginBottom: 2 }}>
+                      {lang === "ar" ? "للاستفسار عن التوفر" : "Availability enquiries"}
+                    </h2>
+                    <p>{fulfillmentSection.fulfillmentNote}</p>
+                    <p>{fulfillmentSection.pickupAddress}</p>
+                    <a href={fulfillmentSection.phoneHref} dir="ltr">
+                      {fulfillmentSection.phoneDisplay}
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
           )}
