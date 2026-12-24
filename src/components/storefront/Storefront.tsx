@@ -29,6 +29,13 @@ import {
   type Lang,
 } from "@/lib/store-client-state";
 import { resolveFulfillmentCopy, type FulfillmentCopyStatus } from "@/lib/store-fulfillment";
+import {
+  DEFAULT_VARIANT_ID,
+  formatVariantLabel,
+  getActiveProductVariants,
+  getDefaultDisplayVariant,
+  getDisplayPricePiasters,
+} from "@/lib/variants";
 import { useCustomerFavorites } from "@/lib/use-customer-favorites";
 import type { Category, Product } from "@/lib/types";
 import styles from "./Storefront.module.css";
@@ -91,6 +98,7 @@ const copy = {
     fullCheckoutPage: "إتمام الطلب الكامل",
     viewFullPage: "صفحة المنتج",
     add: "أضف للسلة",
+    chooseVariant: "اختر الحجم / الحشوة",
     view: "التفاصيل",
     close: "إغلاق",
     qty: "الكمية",
@@ -174,6 +182,7 @@ const copy = {
     fullCheckoutPage: "Full checkout page",
     viewFullPage: "Full product page",
     add: "Add to cart",
+    chooseVariant: "Choose size / filling",
     view: "Details",
     close: "Close",
     qty: "Quantity",
@@ -331,6 +340,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   const [panel, setPanel] = useState<"detail" | null>(null);
   const [detail, setDetail] = useState<Product | null>(null);
   const [detailQty, setDetailQty] = useState(1);
+  const [detailVariantId, setDetailVariantId] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState(false);
   const [detailSlug, setDetailSlug] = useState("");
@@ -408,11 +418,16 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
   const flags = catalog?.flags ? normalizeFeatureFlags(catalog.flags) : DEFAULT_FEATURE_FLAGS;
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : loadError || !settings ? "error" : "ready";
   const fulfillmentCopy = resolveFulfillmentCopy(lang, settingsStatus, settings);
-  const detailMaxAdd = detail ? getMaxAddableQty(cart, detail) : 0;
+  const detailVariants = detail ? getActiveProductVariants(detail) : [];
+  const selectedDetailVariant = detail
+    ? detailVariants.find((v) => v.id === detailVariantId) ?? getDefaultDisplayVariant(detail)
+    : null;
+  const detailMaxAdd = detail && selectedDetailVariant ? getMaxAddableQty(cart, detail, selectedDetailVariant.id) : 0;
   const selectedDetailQty = detailMaxAdd > 0 ? Math.min(Math.max(1, detailQty), detailMaxAdd) : 1;
 
-  function add(product: Product, qty = 1) {
-    const updated = applyCartDelta(cart, product, qty);
+  function add(product: Product, qty = 1, variantId?: string | null) {
+    const resolvedVariant = variantId ?? getDefaultDisplayVariant(product).id;
+    const updated = applyCartDelta(cart, product, qty, resolvedVariant);
     setCart(updated);
     writeStoredCart(updated);
     if (!isMockOnlyProduct(product)) {
@@ -425,12 +440,16 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
     setPanel("detail");
     setDetail(null);
     setDetailQty(1);
+    setDetailVariantId("");
     setDetailSlug(slug);
     setDetailError(false);
     setDetailLoading(true);
     try {
       const result = await api<{ product: Product }>("/api/products/by-id/" + encodeURIComponent(slug));
-      if (request === detailRequest.current) setDetail(result.product);
+      if (request === detailRequest.current) {
+        setDetail(result.product);
+        setDetailVariantId(getDefaultDisplayVariant(result.product).id);
+      }
     } catch {
       if (request === detailRequest.current) setDetailError(true);
     } finally {
@@ -608,8 +627,8 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                       <div className={styles.priceRow} style={{ marginTop: "auto" }}>
                         <div className={styles.priceGroup}>
                           <div className={styles.price}>
-                            {money(p.pricePiasters)}
-                            {p.compareAtPiasters && p.compareAtPiasters > p.pricePiasters ? <del>{money(p.compareAtPiasters)}</del> : null}
+                            {money(getDisplayPricePiasters(p))}
+                            {p.compareAtPiasters && p.compareAtPiasters > getDisplayPricePiasters(p) ? <del>{money(p.compareAtPiasters)}</del> : null}
                           </div>
                           {isDemo && <small className={styles.demoPriceTag}>{t.demoPriceNote}</small>}
                         </div>
@@ -633,8 +652,8 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                       </div>
                       <button
                         className={`${styles.primary} ${styles.cardAddBtn}`}
-                        disabled={getMaxAddableQty(cart, p) === 0}
-                        onClick={() => add(p, 1)}
+                        disabled={getMaxAddableQty(cart, p, getDefaultDisplayVariant(p).id) === 0}
+                        onClick={() => add(p, 1, getDefaultDisplayVariant(p).id)}
                       >
                         {t.add}
                       </button>
@@ -687,8 +706,41 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
               <div className={styles.detail}>
                 <ProductImage product={detail} label={name(detail)} />
                 <p>{lang === "ar" ? detail.descriptionAr : detail.descriptionEn}</p>
-                <strong className={styles.price}>{money(detail.pricePiasters)}</strong>
-                <p className={detail.stock > 0 ? styles.inStock : styles.soldout}>{detail.stock > 0 ? t.available : t.soldout}</p>
+                <strong className={styles.price}>
+                  {money(selectedDetailVariant ? selectedDetailVariant.pricePiasters : detail.pricePiasters)}
+                </strong>
+                <p className={(selectedDetailVariant ? selectedDetailVariant.stock : detail.stock) > 0 ? styles.inStock : styles.soldout}>
+                  {(selectedDetailVariant ? selectedDetailVariant.stock : detail.stock) > 0 ? t.available : t.soldout}
+                </p>
+                {(detailVariants.length > 1 ||
+                  (detailVariants[0] &&
+                    (detailVariants[0].fillingAr || detailVariants[0].fillingEn || detailVariants[0].id !== DEFAULT_VARIANT_ID))) &&
+                  selectedDetailVariant && (
+                    <div>
+                      <span style={{ fontWeight: 700, fontSize: "0.9rem", display: "block", marginBottom: 6 }}>
+                        {t.chooseVariant}
+                      </span>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        {detailVariants.map((v) => {
+                          const selected = v.id === selectedDetailVariant.id;
+                          return (
+                            <button
+                              key={v.id}
+                              type="button"
+                              className={selected ? styles.primary : styles.secondary}
+                              aria-pressed={selected}
+                              onClick={() => {
+                                setDetailVariantId(v.id);
+                                setDetailQty(1);
+                              }}
+                            >
+                              {formatVariantLabel(lang, v) || v.sku} · {money(v.pricePiasters)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 <div className={styles.detailQtyRow}>
                   <span style={{ fontWeight: 700, fontSize: "0.92rem" }}>{t.qty}</span>
                   <div className={styles.quantity}>
@@ -716,7 +768,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
                   className={styles.primary}
                   disabled={detailMaxAdd <= 0}
                   onClick={() => {
-                    add(detail, selectedDetailQty);
+                    add(detail, selectedDetailQty, selectedDetailVariant?.id);
                     setDetailQty(1);
                   }}
                 >

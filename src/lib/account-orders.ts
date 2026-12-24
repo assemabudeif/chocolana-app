@@ -22,6 +22,7 @@ export interface OrderSummary {
 export interface OrderDetail extends OrderSummary {
   items: OrderLine[];
   address: { city: string; area: string; street: string; notes: string | null } | null;
+  giftMessage: string | null;
 }
 
 export interface OrderCursor {
@@ -122,9 +123,14 @@ export async function getAccountOrder(identity: CustomerIdentity, id: string): P
   const d = snap.data()!;
   const items: OrderLine[] = (Array.isArray(d.items) ? d.items : []).map((line: DocumentData) => ({
     productId: str(line.productId),
+    ...(typeof line.variantId === "string" && line.variantId ? { variantId: line.variantId } : {}),
     sku: str(line.sku),
     nameAr: str(line.nameAr),
     nameEn: str(line.nameEn),
+    ...(typeof line.sizeAr === "string" && line.sizeAr ? { sizeAr: line.sizeAr } : {}),
+    ...(typeof line.sizeEn === "string" && line.sizeEn ? { sizeEn: line.sizeEn } : {}),
+    ...(typeof line.fillingAr === "string" && line.fillingAr ? { fillingAr: line.fillingAr } : {}),
+    ...(typeof line.fillingEn === "string" && line.fillingEn ? { fillingEn: line.fillingEn } : {}),
     unitPricePiasters: num(line.unitPricePiasters),
     qty: num(line.qty),
     lineTotalPiasters: num(line.lineTotalPiasters),
@@ -133,6 +139,7 @@ export async function getAccountOrder(identity: CustomerIdentity, id: string): P
   return {
     ...summary(snap.id, d),
     items,
+    giftMessage: typeof d.giftMessage === "string" && d.giftMessage ? d.giftMessage : null,
     address:
       a && typeof a === "object"
         ? { city: str(a.city), area: str(a.area), street: str(a.street), notes: typeof a.notes === "string" ? a.notes : null }

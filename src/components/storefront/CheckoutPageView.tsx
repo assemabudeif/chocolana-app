@@ -31,6 +31,13 @@ import {
   type OrderAttempt,
 } from "@/lib/store-client-state";
 import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import {
+  DEFAULT_VARIANT_ID,
+  MAX_GIFT_MESSAGE_LENGTH,
+  findProductVariant,
+  formatVariantLabel,
+  parseCartKey,
+} from "@/lib/variants";
 import type { Fulfillment, Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
 
@@ -78,6 +85,8 @@ const copy = {
     area: "المنطقة",
     street: "الشارع والعنوان",
     notes: "ملاحظات (اختياري)",
+    giftMessageLabel: "رسالة إهداء مع الطلب (اختياري)",
+    giftMessagePlaceholder: "اكتب كلمة لطيفة مع الهدية (حتى ٣٠٠ حرف)...",
     summary: "ملخص الطلب",
     subtotal: "المجموع الفرعي",
     deliveryFee: "رسوم التوصيل",
@@ -136,6 +145,8 @@ const copy = {
     area: "Area",
     street: "Street and address",
     notes: "Notes (optional)",
+    giftMessageLabel: "Gift message (optional)",
+    giftMessagePlaceholder: "Write a short gift note to include with the order (up to 300 chars)...",
     summary: "Order summary",
     subtotal: "Subtotal",
     deliveryFee: "Delivery fee",
@@ -191,6 +202,7 @@ export default function CheckoutPageView() {
   const [area, setArea] = useState("");
   const [street, setStreet] = useState("");
   const [notes, setNotes] = useState("");
+  const [giftMessage, setGiftMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(null);
@@ -272,6 +284,7 @@ export default function CheckoutPageView() {
         setArea("");
         setStreet("");
         setNotes("");
+        setGiftMessage("");
         setConfirmation(null);
         setErrorMsg("");
         operationRef.current = false;
@@ -322,11 +335,19 @@ export default function CheckoutPageView() {
     () =>
       Object.entries(cart)
         .filter(([, q]) => q > 0)
-        .map(([id, qty]) => ({ id, qty, product: byId.get(id) ?? null })),
+        .map(([key, qty]) => {
+          const { productId, variantId } = parseCartKey(key);
+          const product = byId.get(productId) ?? null;
+          const variant = product ? findProductVariant(product, variantId) : null;
+          return { key, productId, variantId, qty, product, variant };
+        }),
     [cart, byId],
   );
   const totalQty = lines.reduce((sum, l) => sum + l.qty, 0);
-  const subtotal = lines.reduce((sum, l) => sum + (l.product ? l.product.pricePiasters * l.qty : 0), 0);
+  const subtotal = lines.reduce(
+    (sum, l) => sum + (l.product && l.variant ? l.variant.pricePiasters * l.qty : 0),
+    0,
+  );
   const deliveryAvailable =
     settings?.deliveryFeePiasters !== null && settings?.deliveryFeePiasters !== undefined;
   const deliveryFee = fulfillment === "delivery" && deliveryAvailable ? settings?.deliveryFeePiasters ?? 0 : 0;
@@ -335,7 +356,16 @@ export default function CheckoutPageView() {
   const invalidCart =
     !totalQty ||
     totalQty > 30 ||
-    lines.some((l) => !l.product || isMockOnlyProduct(l.product) || l.product.stock < l.qty || l.qty < 1 || l.qty > 10);
+    lines.some(
+      (l) =>
+        !l.product ||
+        !l.variant ||
+        l.variant.active === false ||
+        isMockOnlyProduct(l.product) ||
+        l.variant.stock < l.qty ||
+        l.qty < 1 ||
+        l.qty > 10,
+    );
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : !settings ? "error" : "ready";
   const activeUser = flags.customerAccounts ? user : null;
   const usingSavedAddressCheck = Boolean(activeUser);
@@ -361,6 +391,7 @@ export default function CheckoutPageView() {
     setConfirmation(result);
     setCart({});
     writeStoredCart({});
+    setGiftMessage("");
     attemptRef.current = null;
     setHasAttempt(false);
     setReceiptNotFound(false);
@@ -427,12 +458,18 @@ export default function CheckoutPageView() {
     // Strictly conform to #417/#418:
     // - Pickup NEVER includes address or addressId.
     // - Delivery sends EITHER addressId OR address, never both.
+    const trimmedGift = giftMessage.trim();
     const canonicalBody: Record<string, unknown> = {
       expectedTotalPiasters: total,
-      items: lines.map((l) => ({ productId: l.id, qty: l.qty })),
+      items: lines.map((l) => ({
+        productId: l.productId,
+        ...(l.variantId !== DEFAULT_VARIANT_ID ? { variantId: l.variantId } : {}),
+        qty: l.qty,
+      })),
       fulfillment,
       paymentMethod: "cod",
       customer: { name: name.trim(), phone: phone.trim() },
+      ...(trimmedGift ? { giftMessage: trimmedGift } : {}),
       ...(fulfillment === "delivery"
         ? usingSavedAddress
           ? { addressId: selectedAddressId }
@@ -765,8 +802,39 @@ export default function CheckoutPageView() {
                   </div>
                 )}
 
+                <label>
+                  <span>
+                    {t.giftMessageLabel} ({formatCountForLang(giftMessage.length, lang)}/{formatCountForLang(MAX_GIFT_MESSAGE_LENGTH, lang)})
+                  </span>
+                  <textarea
+                    value={giftMessage}
+                    onChange={(e) => setGiftMessage(e.target.value.slice(0, MAX_GIFT_MESSAGE_LENGTH))}
+                    placeholder={t.giftMessagePlaceholder}
+                    rows={2}
+                    maxLength={MAX_GIFT_MESSAGE_LENGTH}
+                  />
+                </label>
+
                 <div className={styles.rowCard}>
                   <div>
+                    <ul style={{ margin: "0 0 8px", paddingInlineStart: 18, fontSize: "0.9rem" }}>
+                      {lines.map((line) => {
+                        const pTitle = line.product
+                          ? lang === "ar"
+                            ? line.product.nameAr
+                            : line.product.nameEn || line.product.nameAr
+                          : line.productId;
+                        const vTitle = line.variant ? formatVariantLabel(lang, line.variant) : "";
+                        return (
+                          <li key={line.key}>
+                            {pTitle}
+                            {vTitle && line.variantId !== DEFAULT_VARIANT_ID ? ` (${vTitle})` : ""} ×{" "}
+                            {formatCountForLang(line.qty, lang)} —{" "}
+                            {line.variant ? formatMoney(lang, line.variant.pricePiasters * line.qty) : ""}
+                          </li>
+                        );
+                      })}
+                    </ul>
                     <strong>{t.summary}</strong> ({formatCountForLang(totalQty, lang)}) — {t.subtotal}:{" "}
                     {formatMoney(lang, subtotal)}
                     {fulfillment === "delivery" && ` + ${t.deliveryFee}: ${formatMoney(lang, deliveryFee)}`}

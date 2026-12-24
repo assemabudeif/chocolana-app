@@ -11,6 +11,7 @@ import {
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
 import { formatCountForLang } from "@/lib/format";
+import { getDefaultDisplayVariant, getDisplayPricePiasters } from "@/lib/variants";
 import { isDemoProduct } from "@/lib/site-seo";
 import {
   applyCartDelta,
@@ -174,7 +175,8 @@ export default function CategoryView({ id }: { id: string }) {
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
 
   function addItem(p: Product) {
-    const next = applyCartDelta(cart, p, 1);
+    const defaultVariant = getDefaultDisplayVariant(p);
+    const next = applyCartDelta(cart, p, 1, defaultVariant.id);
     setCart(next);
     writeStoredCart(next);
   }
@@ -293,8 +295,8 @@ export default function CategoryView({ id }: { id: string }) {
                         </Link>
                         {pDesc && <p className={styles.cardDesc}>{pDesc}</p>}
                         <div className={styles.price} style={{ margin: 0, fontSize: "1.15rem" }}>
-                          {formatMoney(lang, p.pricePiasters)}
-                          {p.compareAtPiasters && p.compareAtPiasters > p.pricePiasters ? (
+                          {formatMoney(lang, getDisplayPricePiasters(p))}
+                          {p.compareAtPiasters && p.compareAtPiasters > getDisplayPricePiasters(p) ? (
                             <del>{formatMoney(lang, p.compareAtPiasters)}</del>
                           ) : null}
                         </div>

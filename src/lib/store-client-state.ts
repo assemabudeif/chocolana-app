@@ -1,6 +1,13 @@
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { clientAuth } from "@/lib/firebase-client";
 import type { Product } from "@/lib/types";
+import {
+  DEFAULT_VARIANT_ID,
+  findProductVariant,
+  getDefaultDisplayVariant,
+  getDisplayPricePiasters,
+  makeCartKey,
+} from "@/lib/variants";
 
 export const CART_STORAGE_KEY = "chocolana-cart";
 export const LANG_STORAGE_KEY = "chocolana-language";
@@ -72,15 +79,53 @@ export function writeStoredCart(cart: CartMap) {
   } catch {}
 }
 
-/** Maximum additional units addable for a product given stock, per-product cap (10), and cart cap (30). */
+/** Maximum additional units addable for a product/variant given stock, per-line cap (10), and cart cap (30). */
 export function getMaxAddableQty(
   cart: CartMap,
-  product: Pick<Product, "id" | "stock"> & { tags?: string[] },
+  product: Pick<Product, "id" | "stock"> &
+    Partial<Pick<Product, "sku" | "pricePiasters" | "compareAtPiasters" | "active" | "variants" | "tags">>,
+  variantId?: string | null,
 ): number {
-  if (isMockOnlyProduct(product) || product.stock <= 0) return 0;
-  const current = cart[product.id] ?? 0;
+  if (isMockOnlyProduct(product)) return 0;
+  const hasExplicitVariants = Array.isArray(product.variants) && product.variants.length > 0;
+  const variant = variantId
+    ? findProductVariant(
+        {
+          sku: product.sku ?? "",
+          pricePiasters: product.pricePiasters ?? 0,
+          compareAtPiasters: product.compareAtPiasters ?? null,
+          stock: product.stock,
+          active: product.active !== false,
+          variants: product.variants,
+        },
+        variantId,
+      )
+    : hasExplicitVariants
+      ? getDefaultDisplayVariant({
+          sku: product.sku ?? "",
+          pricePiasters: product.pricePiasters ?? 0,
+          compareAtPiasters: product.compareAtPiasters ?? null,
+          stock: product.stock,
+          active: product.active !== false,
+          variants: product.variants,
+        })
+      : null;
+
+  const effectiveStock = variant ? (variant.active !== false ? variant.stock : 0) : variantId ? 0 : product.stock;
+  if (effectiveStock <= 0) return 0;
+
+  const targetKey = variantId
+    ? makeCartKey(product.id, variantId)
+    : hasExplicitVariants && variant
+      ? makeCartKey(product.id, variant.id)
+      : product.id;
+  const legacyDefault =
+    targetKey !== product.id && (variantId === DEFAULT_VARIANT_ID || variant?.id === DEFAULT_VARIANT_ID)
+      ? (cart[product.id] ?? 0)
+      : 0;
+  const current = (cart[targetKey] ?? 0) + legacyDefault;
   const otherQty = Object.values(cart).reduce((n, q) => n + q, 0) - current;
-  const allowedTotalForItem = Math.min(product.stock, MAX_PRODUCT_QTY, MAX_CART_QTY - otherQty);
+  const allowedTotalForItem = Math.min(effectiveStock, MAX_PRODUCT_QTY, MAX_CART_QTY - otherQty);
   return Math.max(0, allowedTotalForItem - current);
 }
 
@@ -89,7 +134,7 @@ export function isSafeImageUrl(src: string | null | undefined): src is string {
   return typeof src === "string" && (/^https?:\/\//i.test(src) || /^\/img\//.test(src));
 }
 
-/** Filters catalog products across AR/EN names, descriptions, SKU, and tags, then applies neutral or price sorting. */
+/** Filters catalog products across AR/EN names, descriptions, SKU, tags, and variants, then sorts by `priceFromPiasters`. */
 export function filterAndSortCatalogProducts(
   products: Product[],
   options: { categoryId?: string; search?: string; sort?: CatalogSort } = {},
@@ -101,16 +146,25 @@ export function filterAndSortCatalogProducts(
   const filtered = products.filter((p) => {
     if (cat && p.categoryId !== cat) return false;
     if (!q) return true;
-    return [p.nameAr, p.nameEn, p.descriptionAr, p.descriptionEn, p.sku, ...(Array.isArray(p.tags) ? p.tags : [])].some(
-      (field) => typeof field === "string" && field.toLowerCase().includes(q),
-    );
+    const variantFields = Array.isArray(p.variants)
+      ? p.variants.flatMap((v) => [v.sku, v.sizeAr, v.sizeEn, v.fillingAr, v.fillingEn])
+      : [];
+    return [
+      p.nameAr,
+      p.nameEn,
+      p.descriptionAr,
+      p.descriptionEn,
+      p.sku,
+      ...(Array.isArray(p.tags) ? p.tags : []),
+      ...variantFields,
+    ].some((field) => typeof field === "string" && field.toLowerCase().includes(q));
   });
 
   if (sort === "price-asc") {
-    return [...filtered].sort((a, b) => a.pricePiasters - b.pricePiasters);
+    return [...filtered].sort((a, b) => getDisplayPricePiasters(a) - getDisplayPricePiasters(b));
   }
   if (sort === "price-desc") {
-    return [...filtered].sort((a, b) => b.pricePiasters - a.pricePiasters);
+    return [...filtered].sort((a, b) => getDisplayPricePiasters(b) - getDisplayPricePiasters(a));
   }
   return filtered;
 }
@@ -161,20 +215,58 @@ export function applyLocalizedDocumentTitle(nextTitle: string): () => void {
 
 export function applyCartDelta(
   cart: CartMap,
-  product: Pick<Product, "id" | "stock"> & { tags?: string[] },
+  product: Pick<Product, "id" | "stock"> &
+    Partial<Pick<Product, "sku" | "pricePiasters" | "compareAtPiasters" | "active" | "variants" | "tags">>,
   delta: number,
+  variantId?: string | null,
 ): CartMap {
+  const hasExplicitVariants = Array.isArray(product.variants) && product.variants.length > 0;
+  const variant = variantId
+    ? findProductVariant(
+        {
+          sku: product.sku ?? "",
+          pricePiasters: product.pricePiasters ?? 0,
+          compareAtPiasters: product.compareAtPiasters ?? null,
+          stock: product.stock,
+          active: product.active !== false,
+          variants: product.variants,
+        },
+        variantId,
+      )
+    : hasExplicitVariants
+      ? getDefaultDisplayVariant({
+          sku: product.sku ?? "",
+          pricePiasters: product.pricePiasters ?? 0,
+          compareAtPiasters: product.compareAtPiasters ?? null,
+          stock: product.stock,
+          active: product.active !== false,
+          variants: product.variants,
+        })
+      : null;
+
+  const targetKey = variantId
+    ? makeCartKey(product.id, variantId)
+    : hasExplicitVariants && variant
+      ? makeCartKey(product.id, variant.id)
+      : product.id;
+
   if (isMockOnlyProduct(product)) {
     const updated = { ...cart };
     delete updated[product.id];
+    delete updated[targetKey];
     return updated;
   }
-  const current = cart[product.id] ?? 0;
+
+  const effectiveStock = variant ? (variant.active !== false ? variant.stock : 0) : variantId ? 0 : product.stock;
+  const isDefaultVariant = variantId === DEFAULT_VARIANT_ID || variant?.id === DEFAULT_VARIANT_ID;
+  const migratedQty = targetKey !== product.id && isDefaultVariant ? (cart[product.id] ?? 0) : 0;
+  const current = (cart[targetKey] ?? 0) + migratedQty;
   const otherQty = Object.values(cart).reduce((n, q) => n + q, 0) - current;
-  const next = Math.min(product.stock, MAX_PRODUCT_QTY, MAX_CART_QTY - otherQty, current + delta);
+  const next = Math.min(effectiveStock, MAX_PRODUCT_QTY, MAX_CART_QTY - otherQty, current + delta);
   const updated = { ...cart };
-  if (next <= 0) delete updated[product.id];
-  else updated[product.id] = next;
+  if (migratedQty > 0) delete updated[product.id];
+  if (next <= 0) delete updated[targetKey];
+  else updated[targetKey] = next;
   return updated;
 }
 

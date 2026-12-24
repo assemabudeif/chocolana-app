@@ -28,6 +28,13 @@ import {
 import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
 import { useCustomerFavorites } from "@/lib/use-customer-favorites";
 import type { Product } from "@/lib/types";
+import {
+  DEFAULT_VARIANT_ID,
+  formatVariantLabel,
+  getActiveProductVariants,
+  getDefaultDisplayVariant,
+  makeCartKey,
+} from "@/lib/variants";
 import styles from "./RouteShell.module.css";
 
 const copy = {
@@ -46,6 +53,7 @@ const copy = {
     saveFav: "أضف للمفضلة",
     savedFav: "في المفضلة",
     favLimit: "الحد الأقصى للمفضلة ١٠٠ منتج.",
+    variantLabel: "اختر الحجم / الحشوة",
     qtyLabel: "الكمية",
     minus: "تقليل الكمية",
     plus: "زيادة الكمية",
@@ -66,6 +74,7 @@ const copy = {
     saveFav: "Add to favorites",
     savedFav: "Saved in favorites",
     favLimit: "Favorites limit is 100 items.",
+    variantLabel: "Choose size / filling",
     qtyLabel: "Quantity",
     minus: "Decrease quantity",
     plus: "Increase quantity",
@@ -84,6 +93,7 @@ export default function ProductDetailShell({ id }: { id: string }) {
   const [flags, setFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
   const [addedNote, setAddedNote] = useState(false);
   const [qty, setQty] = useState(1);
+  const [selectedVariantId, setSelectedVariantId] = useState("");
   const [imgFailed, setImgFailed] = useState(false);
   const fav = useCustomerFavorites();
 
@@ -109,8 +119,24 @@ export default function ProductDetailShell({ id }: { id: string }) {
       : product.descriptionEn || product.descriptionAr
     : "";
   const isFav = Boolean(product && fav.isFavorite(product.id));
-  const maxAddable = product ? getMaxAddableQty(cart, product) : 0;
+  const variants = product ? getActiveProductVariants(product) : [];
+  const selectedVariant = product
+    ? variants.find((v) => v.id === selectedVariantId) ?? getDefaultDisplayVariant(product)
+    : null;
+  const activePrice = selectedVariant ? selectedVariant.pricePiasters : product?.pricePiasters ?? 0;
+  const activeCompare = selectedVariant ? selectedVariant.compareAtPiasters : product?.compareAtPiasters ?? null;
+  const activeStock = selectedVariant ? (selectedVariant.active ? selectedVariant.stock : 0) : product?.stock ?? 0;
+  const maxAddable = product && selectedVariant ? getMaxAddableQty(cart, product, selectedVariant.id) : 0;
   const effectiveQty = maxAddable > 0 ? Math.min(Math.max(1, qty), maxAddable) : 1;
+  const showVariantPicker =
+    variants.length > 1 ||
+    (variants.length === 1 &&
+      Boolean(variants[0].fillingAr || variants[0].fillingEn || variants[0].id !== DEFAULT_VARIANT_ID));
+  const currentInCartQty =
+    product && selectedVariant
+      ? (cart[makeCartKey(product.id, selectedVariant.id)] ?? 0) +
+        (selectedVariant.id === DEFAULT_VARIANT_ID ? (cart[product.id] ?? 0) : 0)
+      : 0;
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -134,6 +160,7 @@ export default function ProductDetailShell({ id }: { id: string }) {
       .then((data) => {
         if (!active) return;
         setProduct(data.product);
+        setSelectedVariantId(getDefaultDisplayVariant(data.product).id);
         setLoading(false);
       })
       .catch(() => {
@@ -167,8 +194,8 @@ export default function ProductDetailShell({ id }: { id: string }) {
   }, [id]);
 
   function handleAddToCart() {
-    if (!product || maxAddable <= 0) return;
-    const updated = applyCartDelta(cart, product, effectiveQty);
+    if (!product || !selectedVariant || maxAddable <= 0) return;
+    const updated = applyCartDelta(cart, product, effectiveQty, selectedVariant.id);
     setCart(updated);
     writeStoredCart(updated);
     setQty(1);
@@ -224,21 +251,49 @@ export default function ProductDetailShell({ id }: { id: string }) {
 
               <div>
                 <div className={styles.badges}>
-                  <span className={product.stock > 0 ? styles.pill : styles.soldPill}>
-                    {product.stock > 0 ? t.available : t.soldout}
+                  <span className={activeStock > 0 ? styles.pill : styles.soldPill}>
+                    {activeStock > 0 ? t.available : t.soldout}
                   </span>
                   {isDemoProduct(product) && <span className={styles.demoPill}>{t.demo}</span>}
                 </div>
 
                 <h1 className={styles.title}>{title}</h1>
                 <p className={styles.price}>
-                  {formatMoney(lang, product.pricePiasters)}
-                  {product.compareAtPiasters && product.compareAtPiasters > product.pricePiasters ? (
-                    <del>{formatMoney(lang, product.compareAtPiasters)}</del>
+                  {formatMoney(lang, activePrice)}
+                  {activeCompare && activeCompare > activePrice ? (
+                    <del>{formatMoney(lang, activeCompare)}</del>
                   ) : null}
                 </p>
 
                 {desc && <p className={styles.desc}>{desc}</p>}
+                {showVariantPicker && selectedVariant && (
+                  <div style={{ marginBottom: 14 }}>
+                    <p className={styles.detailQtyLabel} style={{ margin: "0 0 8px" }}>
+                      {t.variantLabel}
+                    </p>
+                    <div className={styles.actions}>
+                      {variants.map((v) => {
+                        const label = formatVariantLabel(lang, v) || v.sku;
+                        const activeBtn = v.id === selectedVariant.id;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            className={activeBtn ? styles.primaryBtn : styles.secondaryBtn}
+                            aria-pressed={activeBtn}
+                            onClick={() => {
+                              setSelectedVariantId(v.id);
+                              setQty(1);
+                              setAddedNote(false);
+                            }}
+                          >
+                            {label} · {formatMoney(lang, v.pricePiasters)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 {fav.error === "limit" && <p className={styles.alert}>{t.favLimit}</p>}
 
                 <div className={styles.detailQtyRow}>
@@ -274,7 +329,7 @@ export default function ProductDetailShell({ id }: { id: string }) {
                     disabled={maxAddable <= 0}
                     onClick={handleAddToCart}
                   >
-                    {addedNote ? `${t.added} (${formatCountForLang(cart[product.id] ?? 0, lang)})` : t.addToCart}
+                    {addedNote ? `${t.added} (${formatCountForLang(currentInCartQty, lang)})` : t.addToCart}
                   </button>
                   {flags.customerAccounts && (
                     <button

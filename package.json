@@ -18,7 +18,8 @@
     "test:browser": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-browser-emulator.mjs\"",
     "backup:export": "node scripts/backup-export.mjs",
     "backup:restore": "node scripts/backup-restore.mjs",
-    "test:backup-restore": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-backup-restore-emulator.mjs\""
+    "test:backup-restore": "firebase emulators:exec --only firestore,auth --project demo-chocolana \"node scripts/test-backup-restore-emulator.mjs\"",
+    "migrate:variants": "node scripts/migrate-variants.mjs"
   },
   "dependencies": {
     "firebase": "^11.0.0",

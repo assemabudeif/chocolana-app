@@ -28,6 +28,12 @@ import {
   type Lang,
 } from "@/lib/store-client-state";
 import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import {
+  DEFAULT_VARIANT_ID,
+  findProductVariant,
+  formatVariantLabel,
+  parseCartKey,
+} from "@/lib/variants";
 import type { Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
 
@@ -143,32 +149,52 @@ export default function CartPageView() {
     () =>
       Object.entries(cart)
         .filter(([, qty]) => qty > 0)
-        .map(([id, qty]) => ({ id, qty, product: byId.get(id) ?? null })),
+        .map(([key, qty]) => {
+          const { productId, variantId } = parseCartKey(key);
+          const product = byId.get(productId) ?? null;
+          const variant = product ? findProductVariant(product, variantId) : null;
+          return { key, productId, variantId, qty, product, variant };
+        }),
     [cart, byId],
   );
   const totalQty = useMemo(() => lines.reduce((sum, l) => sum + l.qty, 0), [lines]);
   const subtotal = useMemo(
-    () => lines.reduce((sum, l) => sum + (l.product ? l.product.pricePiasters * l.qty : 0), 0),
+    () =>
+      lines.reduce(
+        (sum, l) => sum + (l.product && l.variant ? l.variant.pricePiasters * l.qty : 0),
+        0,
+      ),
     [lines],
   );
   const hasInvalidLine =
-    totalQty > 30 || lines.some((l) => !l.product || isMockOnlyProduct(l.product) || l.product.stock < l.qty || l.qty < 1 || l.qty > 10);
+    totalQty > 30 ||
+    lines.some(
+      (l) =>
+        !l.product ||
+        !l.variant ||
+        l.variant.active === false ||
+        isMockOnlyProduct(l.product) ||
+        l.variant.stock < l.qty ||
+        l.qty < 1 ||
+        l.qty > 10,
+    );
   const deliveryEnabled =
     settings?.deliveryFeePiasters !== null && settings?.deliveryFeePiasters !== undefined;
   const orderingAvailable = Boolean(settings?.orderingOpen && (settings.pickupEnabled || deliveryEnabled));
   const settingsStatus: FulfillmentCopyStatus = loading ? "loading" : error || !settings ? "error" : "ready";
 
-  function updateQty(id: string, delta: number) {
-    const product = byId.get(id);
+  function updateQty(key: string, delta: number) {
+    const { productId, variantId } = parseCartKey(key);
+    const product = byId.get(productId);
     if (!product) return;
-    const next = applyCartDelta(cart, product, delta);
+    const next = applyCartDelta(cart, product, delta, variantId);
     setCart(next);
     writeStoredCart(next);
   }
 
-  function removeItem(id: string) {
+  function removeItem(key: string) {
     const next = { ...cart };
-    delete next[id];
+    delete next[key];
     setCart(next);
     writeStoredCart(next);
   }
@@ -219,8 +245,14 @@ export default function CartPageView() {
 
           {!loading && !error && lines.length > 0 && (
             <div className={styles.listStack}>
-              {lines.map((line) => (
-                <article key={line.id} className={styles.rowCard}>
+              {lines.map((line) => {
+                const variantLabel = line.variant ? formatVariantLabel(lang, line.variant) : "";
+                const showVariant =
+                  Boolean(variantLabel) &&
+                  ((line.product?.variants?.length ?? 0) > 1 ||
+                    Boolean(line.variant?.fillingAr || line.variant?.fillingEn || line.variantId !== DEFAULT_VARIANT_ID));
+                return (
+                <article key={line.key} className={styles.rowCard}>
                   <div className={styles.cartItemLead}>
                     {line.product && (
                       <CartItemThumbnail
@@ -231,17 +263,20 @@ export default function CartPageView() {
                     <div style={{ minWidth: 0 }}>
                       {line.product ? (
                         <>
-                          <Link href={`/product/${encodeURIComponent(line.id)}`}>
+                          <Link href={`/product/${encodeURIComponent(line.product.id)}`}>
                             <strong>{lang === "ar" ? line.product.nameAr : line.product.nameEn || line.product.nameAr}</strong>
                           </Link>
                           <div className={styles.cartMetaRow}>
-                            <span>{formatMoney(lang, line.product.pricePiasters * line.qty)}</span>
+                            {showVariant && <span className={styles.demoPill}>{variantLabel}</span>}
+                            {line.variant && <span>{formatMoney(lang, line.variant.pricePiasters * line.qty)}</span>}
                             {isDemoProduct(line.product) && <span className={styles.demoPill}>{t.demo}</span>}
                           </div>
-                          {line.qty > line.product.stock && <p className={styles.alert}>{t.stockWarning}</p>}
+                          {(!line.variant || line.variant.active === false || line.qty > line.variant.stock) && (
+                            <p className={styles.alert}>{t.stockWarning}</p>
+                          )}
                         </>
                       ) : (
-                        <strong>{t.unavailable} ({line.id})</strong>
+                        <strong>{t.unavailable} ({line.productId})</strong>
                       )}
                     </div>
                   </div>
@@ -249,26 +284,27 @@ export default function CartPageView() {
                   <div className={styles.actions}>
                     {line.product && (
                       <div className={styles.qtyControls}>
-                        <button type="button" onClick={() => updateQty(line.id, -1)} aria-label={t.minus}>
+                        <button type="button" onClick={() => updateQty(line.key, -1)} aria-label={t.minus}>
                           −
                         </button>
                         <span>{formatCountForLang(line.qty, lang)}</span>
                         <button
                           type="button"
-                          onClick={() => updateQty(line.id, 1)}
-                          disabled={getMaxAddableQty(cart, line.product) === 0}
+                          onClick={() => updateQty(line.key, 1)}
+                          disabled={getMaxAddableQty(cart, line.product, line.variantId) === 0}
                           aria-label={t.plus}
                         >
                           +
                         </button>
                       </div>
                     )}
-                    <button type="button" className={styles.secondaryBtn} onClick={() => removeItem(line.id)}>
+                    <button type="button" className={styles.secondaryBtn} onClick={() => removeItem(line.key)}>
                       {t.remove}
                     </button>
                   </div>
                 </article>
-              ))}
+                );
+              })}
 
               <div className={styles.rowCard}>
                 <strong>

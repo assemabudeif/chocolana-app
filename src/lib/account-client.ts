@@ -356,6 +356,7 @@ export interface CustomerOrderSummary {
 export interface CustomerOrderDetail extends CustomerOrderSummary {
   items: OrderLine[];
   address: { city: string; area: string; street: string; notes?: string } | null;
+  giftMessage?: string | null;
 }
 
 export interface FavoriteRecord {

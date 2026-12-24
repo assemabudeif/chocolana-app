@@ -30,6 +30,7 @@ import {
   type Lang,
 } from "@/lib/store-client-state";
 import { type FulfillmentCopyStatus, type StoreFulfillmentSettings } from "@/lib/store-fulfillment";
+import { formatVariantLabel } from "@/lib/variants";
 import styles from "./RouteShell.module.css";
 
 interface GuestReceiptSummary {
@@ -364,15 +365,24 @@ export default function OrdersShell() {
                           <p>{t.loadingDetail}</p>
                         ) : detail ? (
                           <div className={styles.listStack}>
-                            {detail.items.map((line) => (
-                              <div key={line.productId} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                                <span>
-                                  {lang === "ar" ? line.nameAr : line.nameEn || line.nameAr} ×{" "}
-                                  {formatCountForLang(line.qty, lang)}
-                                </span>
-                                <strong>{formatMoney(lang, line.lineTotalPiasters)}</strong>
-                              </div>
-                            ))}
+                            {detail.items.map((line, lineIdx) => {
+                              const vLabel = formatVariantLabel(lang, line);
+                              return (
+                                <div key={`${line.productId}:${line.variantId ?? lineIdx}`} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                                  <span>
+                                    {lang === "ar" ? line.nameAr : line.nameEn || line.nameAr}
+                                    {vLabel ? ` (${vLabel})` : ""} ×{" "}
+                                    {formatCountForLang(line.qty, lang)}
+                                  </span>
+                                  <strong>{formatMoney(lang, line.lineTotalPiasters)}</strong>
+                                </div>
+                              );
+                            })}
+                            {detail.giftMessage && (
+                              <p className={styles.notice} style={{ margin: 0 }}>
+                                {lang === "ar" ? "رسالة الإهداء:" : "Gift message:"} {detail.giftMessage}
+                              </p>
+                            )}
                             {detail.address && (
                               <p style={{ margin: 0 }}>
                                 {t.addressLabel} {detail.address.city} — {detail.address.area} — {detail.address.street}
