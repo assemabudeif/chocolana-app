@@ -1,3 +1,4 @@
+import { cleanStorefrontText } from "@/lib/format";
 import { CHOCOLANA_OFFICIAL_FACEBOOK_URL, CHOCOLANA_STORE_CONTACT } from "@/lib/site-links";
 
 /** Stable, verified public identity; do not infer a map pin or opening hours. */
@@ -70,4 +71,87 @@ export function isDemoProduct(p: { id: string; nameAr?: string; nameEn?: string;
     /(?:\(تجريبي\)|\(demo\))/i.test((p.nameAr ?? "") + " " + (p.nameEn ?? "")) ||
     (Array.isArray(p.tags) && p.tags.some((tag) => typeof tag === "string" && /^(demo|test)$/i.test(tag.trim())))
   );
+}
+
+export const DEMO_PRODUCT_META_DESCRIPTION = {
+  ar: "من تشكيلة شيكولانا في ملوي.",
+  en: "From the Chocolana selection in Mallawi.",
+} as const;
+
+/**
+ * Hides demo product descriptions entirely from storefront cards, PDP, category,
+ * and search while keeping live product descriptions sanitized.
+ */
+export function resolveStorefrontProductDescription(
+  product: {
+    id: string;
+    nameAr?: string;
+    nameEn?: string;
+    descriptionAr?: string | null;
+    descriptionEn?: string | null;
+    tags?: string[];
+  },
+  lang: "ar" | "en",
+): string {
+  if (isDemoProduct(product)) return "";
+  const raw =
+    lang === "ar"
+      ? product.descriptionAr || product.descriptionEn || ""
+      : product.descriptionEn || product.descriptionAr || "";
+  return cleanStorefrontText(raw.trim());
+}
+
+/**
+ * Returns fixed non-price metadata descriptions for demo items so test-price
+ * disclaimers never leak into share/search snippets (#772).
+ */
+export function resolveProductMetaDescription(
+  product: {
+    id: string;
+    nameAr?: string;
+    nameEn?: string;
+    descriptionAr?: string | null;
+    descriptionEn?: string | null;
+    tags?: string[];
+  },
+  preferredLang?: "ar" | "en",
+): string | undefined {
+  if (isDemoProduct(product)) {
+    if (preferredLang === "en") return DEMO_PRODUCT_META_DESCRIPTION.en;
+    if (preferredLang === "ar") return DEMO_PRODUCT_META_DESCRIPTION.ar;
+    return !cleanStorefrontText(product.nameAr) && Boolean(cleanStorefrontText(product.nameEn))
+      ? DEMO_PRODUCT_META_DESCRIPTION.en
+      : DEMO_PRODUCT_META_DESCRIPTION.ar;
+  }
+  const raw = product.descriptionAr || product.descriptionEn || "";
+  return raw ? cleanStorefrontText(raw) || undefined : undefined;
+}
+
+/**
+ * Matches catalog search terms while excluding raw demo descriptions and demo/test tags.
+ */
+export function matchesCatalogSearch(
+  product: {
+    id: string;
+    nameAr?: string;
+    nameEn?: string;
+    descriptionAr?: string | null;
+    descriptionEn?: string | null;
+    sku?: string;
+    tags?: string[];
+  },
+  rawQuery: string,
+): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  const demo = isDemoProduct(product);
+  const tags = Array.isArray(product.tags)
+    ? demo
+      ? product.tags.filter((tag) => typeof tag === "string" && !/^(demo|test)$/i.test(tag.trim()))
+      : product.tags
+    : [];
+  const fields = demo
+    ? [product.nameAr, product.nameEn, product.sku, ...tags]
+    : [product.nameAr, product.nameEn, product.descriptionAr, product.descriptionEn, product.sku, ...tags];
+  return fields.some((field) => typeof field === "string" && field.toLowerCase().includes(q));
 }

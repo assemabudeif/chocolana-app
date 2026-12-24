@@ -3,6 +3,7 @@ import { getFeatureFlags } from "@/lib/feature-flags";
 import { db } from "@/lib/firebase-admin";
 import { serialize } from "@/lib/serialize";
 import { getStoreSettings } from "@/lib/settings";
+import { matchesCatalogSearch } from "@/lib/site-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +26,19 @@ export async function GET(req: Request) {
     }
     if (search) {
       products = products.filter((p) =>
-        [
-          p.nameAr, p.nameEn, p.descriptionAr, p.descriptionEn, p.sku,
-          ...(Array.isArray(p.tags) ? p.tags : []),
-        ].some((v) => typeof v === "string" && v.toLowerCase().includes(search)));
+        matchesCatalogSearch(
+          {
+            id: typeof p.id === "string" ? p.id : "",
+            nameAr: typeof p.nameAr === "string" ? p.nameAr : undefined,
+            nameEn: typeof p.nameEn === "string" ? p.nameEn : undefined,
+            descriptionAr: typeof p.descriptionAr === "string" ? p.descriptionAr : undefined,
+            descriptionEn: typeof p.descriptionEn === "string" ? p.descriptionEn : undefined,
+            sku: typeof p.sku === "string" ? p.sku : undefined,
+            tags: Array.isArray(p.tags) ? (p.tags as string[]) : undefined,
+          },
+          search,
+        ),
+      );
     }
     const [settings, flags] = await Promise.all([getStoreSettings(), getFeatureFlags()]);
     return Response.json({ categories, products, settings, flags });

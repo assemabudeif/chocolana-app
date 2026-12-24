@@ -1,6 +1,7 @@
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { clientAuth } from "@/lib/firebase-client";
 export { cleanStorefrontText } from "@/lib/format";
+import { matchesCatalogSearch } from "@/lib/site-seo";
 import type { Product } from "@/lib/types";
 
 export const CART_STORAGE_KEY = "chocolana-cart";
@@ -101,10 +102,7 @@ export function filterAndSortCatalogProducts(
 
   const filtered = products.filter((p) => {
     if (cat && p.categoryId !== cat) return false;
-    if (!q) return true;
-    return [p.nameAr, p.nameEn, p.descriptionAr, p.descriptionEn, p.sku, ...(Array.isArray(p.tags) ? p.tags : [])].some(
-      (field) => typeof field === "string" && field.toLowerCase().includes(q),
-    );
+    return matchesCatalogSearch(p, q);
   });
 
   if (sort === "price-asc") {

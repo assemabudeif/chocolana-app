@@ -7,7 +7,12 @@ import SiteHeader from "@/components/shared/SiteHeader";
 import StoreInfo from "@/components/storefront/StoreInfo";
 import { formatCountForLang } from "@/lib/format";
 import { CHOCOLANA_OFFICIAL_FACEBOOK_URL, CHOCOLANA_STORE_CONTACT } from "@/lib/site-links";
-import { organizationGraph } from "@/lib/site-seo";
+import {
+  matchesCatalogSearch,
+  organizationGraph,
+  resolveProductMetaDescription,
+  resolveStorefrontProductDescription,
+} from "@/lib/site-seo";
 import {
   applyCartDelta,
   cleanStorefrontText,
@@ -518,6 +523,55 @@ describe("store-client-state helpers", () => {
     expect(cleanStorefrontText("Loacker Hazelnut (Demo)")).toBe("Loacker Hazelnut");
     expect(cleanStorefrontText("منتج عرض تجريبي بوسم تجريبي على السعر.")).toBe("");
     expect(cleanStorefrontText("ويفر مقرمش — منتج للعرض التجريبي.")).toBe("ويفر مقرمش");
+  });
+
+  it("hides demo product descriptions from storefront display, search, and product metadata (#771/#772)", () => {
+    const liveFixtureCopy = {
+      id: "seed-test-1",
+      sku: "ST-01",
+      nameAr: "تشكيلة شوكولاتة فاخرة",
+      nameEn: "Luxury Chocolate Box",
+      descriptionAr: "شوكولاتة مختارة — السعر للتجربة فقط وليس السعر الحقيقي.",
+      descriptionEn: "Selected chocolates — Test price only; actual price and availability are unconfirmed.",
+      tags: ["demo"],
+    };
+
+    expect(resolveStorefrontProductDescription(liveFixtureCopy, "ar")).toBe("");
+    expect(resolveStorefrontProductDescription(liveFixtureCopy, "en")).toBe("");
+    expect(resolveProductMetaDescription(liveFixtureCopy)).toBe("من تشكيلة شيكولانا في ملوي.");
+    expect(resolveProductMetaDescription(liveFixtureCopy, "ar")).toBe("من تشكيلة شيكولانا في ملوي.");
+    expect(resolveProductMetaDescription(liveFixtureCopy, "en")).toBe("From the Chocolana selection in Mallawi.");
+    expect(resolveProductMetaDescription({ ...liveFixtureCopy, nameAr: "" })).toBe(
+      "From the Chocolana selection in Mallawi.",
+    );
+
+    expect(matchesCatalogSearch(liveFixtureCopy, "السعر للتجربة")).toBe(false);
+    expect(matchesCatalogSearch(liveFixtureCopy, "Test price only")).toBe(false);
+    expect(matchesCatalogSearch(liveFixtureCopy, "unconfirmed")).toBe(false);
+    expect(matchesCatalogSearch(liveFixtureCopy, "demo")).toBe(false);
+    expect(matchesCatalogSearch(liveFixtureCopy, "فاخرة")).toBe(true);
+
+    const liveProduct: Product = {
+      id: "live-prod-1",
+      sku: "LV-1",
+      slug: "live-prod-1",
+      nameAr: "بندق محمص",
+      nameEn: "Roasted Hazelnut",
+      descriptionAr: "شوكولاتة بالبندق المحمص.",
+      descriptionEn: "Chocolate with roasted hazelnuts.",
+      categoryId: "cat-1",
+      pricePiasters: 9500,
+      compareAtPiasters: null,
+      stock: 5,
+      imageUrl: null,
+      imageUrls: [],
+      tags: ["premium"],
+      active: true,
+    };
+    expect(resolveStorefrontProductDescription(liveProduct, "ar")).toBe("شوكولاتة بالبندق المحمص.");
+    expect(resolveStorefrontProductDescription(liveProduct, "en")).toBe("Chocolate with roasted hazelnuts.");
+    expect(resolveProductMetaDescription(liveProduct)).toBe("شوكولاتة بالبندق المحمص.");
+    expect(filterAndSortCatalogProducts([liveProduct, { ...liveProduct, ...liveFixtureCopy }], { search: "التجربة" })).toEqual([]);
   });
 });
 

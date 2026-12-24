@@ -18,7 +18,7 @@ import {
   normalizeFeatureFlags,
   type FeatureFlags,
 } from "@/lib/feature-flags-shared";
-import { isDemoProduct } from "@/lib/site-seo";
+import { isDemoProduct, resolveStorefrontProductDescription } from "@/lib/site-seo";
 import {
   applyCartDelta,
   applyLocalizedDocumentTitle,
@@ -548,8 +548,7 @@ export default function Storefront({mode = "home"}: {mode?: "home" | "shop"}) {
             <div className={styles.grid}>
               {results.map((p) => {
                 const displayName = name(p);
-                const rawDesc = (lang === "ar" ? p.descriptionAr || p.descriptionEn : p.descriptionEn || p.descriptionAr)?.trim();
-                const displayDesc = cleanStorefrontText(rawDesc);
+                const displayDesc = resolveStorefrontProductDescription(p, lang);
                 const isUnavailable = p.stock <= 0 || isMockOnlyProduct(p);
                 const showLiveSale =
                   settings?.demoMode === false &&

@@ -34,7 +34,7 @@ import {
   type CartMap,
   type Lang,
 } from "@/lib/store-client-state";
-import { isDemoProduct } from "@/lib/site-seo";
+import { isDemoProduct, resolveStorefrontProductDescription } from "@/lib/site-seo";
 import {
   resolveCatalogInquiryState,
   type FulfillmentCopyStatus,
@@ -225,12 +225,7 @@ export default function ProductDetailShell({ id }: { id: string }) {
   const totalQty = Object.values(cart).reduce((a, b) => a + b, 0);
   const rawTitle = product ? (lang === "ar" ? product.nameAr || product.nameEn : product.nameEn || product.nameAr) : id;
   const title = product ? cleanStorefrontText(rawTitle) || rawTitle : id;
-  const rawDesc = product
-    ? lang === "ar"
-      ? product.descriptionAr || product.descriptionEn
-      : product.descriptionEn || product.descriptionAr
-    : "";
-  const desc = cleanStorefrontText(rawDesc.trim());
+  const desc = product ? resolveStorefrontProductDescription(product, lang) : "";
   const isFav = Boolean(product && fav.isFavorite(product.id));
   const maxAddable = product ? getMaxAddableQty(cart, product) : 0;
   const effectiveQty = maxAddable > 0 ? Math.min(Math.max(1, qty), maxAddable) : 1;

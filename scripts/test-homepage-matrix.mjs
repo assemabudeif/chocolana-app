@@ -52,8 +52,8 @@ const products = [
     stock: 10,
     nameAr: "ديب ميلت اللوتس بالبسكويت المقرمش (تجريبي)",
     nameEn: "Lotus Biscotti Dip Melt Crisp (Demo)",
-    descriptionAr: "منتج عرض تجريبي بوسم تجريبي على السعر.",
-    descriptionEn: "Sample demo product with rich chocolate flavor.",
+    descriptionAr: "بسكويت اللوتس المغطى بالشوكولاتة — السعر للتجربة فقط وليس السعر الحقيقي.",
+    descriptionEn: "Lotus biscuit dip — Test price only; actual price and availability are unconfirmed.",
     imageUrl: "/img/test-catalog/mulki-kunafa.jpg",
     imageUrls: [],
     tags: ["demo"],
@@ -183,8 +183,8 @@ try {
           scrollWidth: doc.scrollWidth,
           containerWidth: mainContainer.width,
           colCount,
-          bodyHasArabicDemo: /تجريبي/.test(bodyText),
-          bodyHasEnglishDemo: /\bdemo\b/i.test(bodyText),
+          bodyHasArabicDemo: /تجريبي|السعر للتجربة|السعر الحقيقي/.test(bodyText),
+          bodyHasEnglishDemo: /\bdemo\b|test price only|unconfirmed/i.test(bodyText),
           bodyHasInStock: /(?:متوفر|In stock)/.test(bodyText),
           bodyHasUnavailableBadge: /(?:غير متاح|Unavailable)/.test(bodyText),
           bodyHasFakeEgpPrice: /(?:١\s*ج\.م|1\s*EGP|١٢٥\s*ج\.م|125\s*EGP)/.test(bodyText),
@@ -262,13 +262,24 @@ try {
       assert.equal(await page.locator('a[href^="https://wa.me/201039033094?text="]').count() >= 1, true);
       const pdpText = await page.locator("main").innerText();
       assert(!/المتبقي:/.test(pdpText), "Stock count leaked on inquiry PDP");
+      assert(!/السعر للتجربة|السعر الحقيقي|test price only/i.test(pdpText), "Demo test-price disclaimer leaked on PDP");
       assert(!/الاستلام والدفع/.test(pdpText), "Pickup & payment heading leaked when ordering is closed");
       assert(pdpText.includes("للاستفسار عن التوفر"), "Missing Availability enquiries heading on inquiry PDP");
+      const pdpMetaDesc = await page.locator('meta[name="description"]').getAttribute("content");
+      assert.equal(pdpMetaDesc, "من تشكيلة شيكولانا في ملوي.", `Unexpected demo PDP meta description: ${pdpMetaDesc}`);
       const pdpFooterText = await page.locator("footer").innerText();
       assert(!pdpFooterText.includes("اطلب الآن"), "Footer leaked order CTA when ordering closed");
       assert(pdpFooterText.includes("اسأل عن التوفر عبر واتساب"), "Footer missing WhatsApp CTA when closed");
       const pdpTitle = await page.title();
       assert(!/تجريبي|demo/i.test(pdpTitle), `PDP title leaked demo marker: ${pdpTitle}`);
+      await page.goto(`${base}/category/cat-1`, { waitUntil: "networkidle" });
+      const catText = await page.locator("main").innerText();
+      assert(!/السعر للتجربة|السعر الحقيقي|test price only/i.test(catText), "Demo description leaked on category page");
+      const searchRes = await page.evaluate(async () => {
+        const res = await fetch("/api/catalog?search=" + encodeURIComponent("التجربة"));
+        return res.json();
+      });
+      assert.equal((searchRes.products ?? []).length, 0, "Demo description matched in /api/catalog search");
       await page.goto(`${base}/contact`, { waitUntil: "networkidle" });
       await page.getByText("للاستفسار عن التوفر", { exact: false }).waitFor();
       assert.equal(await page.locator('main a[href="https://wa.me/201039033094"]').count(), 1);

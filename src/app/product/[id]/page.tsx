@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ProductDetailShell from "@/components/storefront/ProductDetailShell";
 import { cleanStorefrontText } from "@/lib/format";
 import { db } from "@/lib/firebase-admin";
-import { isDemoProduct, siteName } from "@/lib/site-seo";
+import { isDemoProduct, resolveProductMetaDescription, siteName } from "@/lib/site-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -26,21 +26,20 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     }
     const nameAr = typeof data.nameAr === "string" ? data.nameAr : "";
     const nameEn = typeof data.nameEn === "string" ? data.nameEn : "";
-    const description =
-      typeof data.descriptionAr === "string" && data.descriptionAr
-        ? data.descriptionAr
-        : typeof data.descriptionEn === "string"
-          ? data.descriptionEn
-          : undefined;
-    const isDemo = isDemoProduct({
+    const descriptionAr = typeof data.descriptionAr === "string" ? data.descriptionAr : "";
+    const descriptionEn = typeof data.descriptionEn === "string" ? data.descriptionEn : "";
+    const tags = Array.isArray(data.tags) ? (data.tags as string[]) : [];
+    const isDemo = isDemoProduct({ id, nameAr, nameEn, tags });
+
+    const cleanTitle = cleanStorefrontText(nameAr) || cleanStorefrontText(nameEn) || siteName;
+    const cleanDescription = resolveProductMetaDescription({
       id,
       nameAr,
       nameEn,
-      tags: Array.isArray(data.tags) ? (data.tags as string[]) : [],
+      descriptionAr,
+      descriptionEn,
+      tags,
     });
-
-    const cleanTitle = cleanStorefrontText(nameAr) || cleanStorefrontText(nameEn) || siteName;
-    const cleanDescription = description ? cleanStorefrontText(description) || undefined : undefined;
 
     return {
       title: cleanTitle,

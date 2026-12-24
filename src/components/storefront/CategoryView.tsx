@@ -40,7 +40,7 @@ import {
   type FulfillmentCopyStatus,
   type StoreFulfillmentSettings,
 } from "@/lib/store-fulfillment";
-import { isDemoProduct } from "@/lib/site-seo";
+import { isDemoProduct, resolveStorefrontProductDescription } from "@/lib/site-seo";
 import { useCustomerFavorites } from "@/lib/use-customer-favorites";
 import type { Category, Product } from "@/lib/types";
 import styles from "./RouteShell.module.css";
@@ -305,7 +305,7 @@ export default function CategoryView({ id }: { id: string }) {
                   {items.map((p) => {
                     const saved = fav.isFavorite(p.id);
                     const pName = cleanStorefrontText(lang === "ar" ? p.nameAr : p.nameEn || p.nameAr) || (lang === "ar" ? p.nameAr : p.nameEn || p.nameAr);
-                    const pDesc = cleanStorefrontText((lang === "ar" ? p.descriptionAr || p.descriptionEn : p.descriptionEn || p.descriptionAr)?.trim());
+                    const pDesc = resolveStorefrontProductDescription(p, lang);
                     const inquiry = resolveCatalogInquiryState({
                       lang,
                       status: settingsStatus,
